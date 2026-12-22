@@ -470,6 +470,7 @@ function sheetAppt(id, date) {
     <div class="f"><label>ความสำคัญ</label><select name="priority">${opt({ 1: "สำคัญมาก", 2: "ปกติ", 3: "ไม่ด่วน" }, a.priority)}</select></div>
     <div class="f"><label>ทำซ้ำ</label><select name="repeat">${opt({ none: "ไม่ซ้ำ", daily: "ทุกวัน", weekly: "ทุกสัปดาห์", monthly: "ทุกเดือน", yearly: "ทุกปี" }, a.repeat)}</select></div>
     <div class="f"><label>เตือนเองก่อน (นาที)</label><input type="number" name="customRemind" min="1" value="${custom || ""}" placeholder="เช่น 120"></div>
+    ${typeof NATIVE !== "undefined" && !NATIVE ? `<div class="f full"><div class="warnbox" style="font-size:13px">เวอร์ชันเว็บเด้งเตือนบนมือถือไม่ได้ — ตั้งนัดในแอป UAดิวะ! หรือกด "เพิ่มลง Google Calendar" ด้านล่าง</div></div>` : ""}
     <div class="f full"><label>เตือน</label><div class="row" style="gap:8px">${rem.map(([m, l]) => `<label class="chip" style="display:inline-flex;align-items:center;gap:6px;height:40px"><input type="checkbox" name="r${m}" ${(a.remind || []).includes(m) ? "checked" : ""} style="accent-color:#E9A300">${l}</label>`).join("")}</div></div>
     <div class="f full"><label>รายละเอียด</label><textarea name="note" maxlength="300">${esc(a.note || "")}</textarea></div></div>
     ${gcal ? `<a class="btn ghost sm" style="margin-top:12px;text-decoration:none" href="${gcal}" target="_blank" rel="noopener">${I.ext} เพิ่มลง Google Calendar</a>` : ""}

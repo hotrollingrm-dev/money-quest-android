@@ -817,3 +817,6 @@ button:active,.btn:active,.card[data-act]:active{transform:scale(.97)}
 .catchip select{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer;font-size:16px}
 form[data-form=slip] [data-for]{display:none}
 form[data-form=slip][data-t=expense] [data-for=expense],form[data-form=slip][data-t=income] [data-for=income],form[data-form=slip][data-t=debt] [data-for=debt]{display:flex}
+.nwarn{display:flex;align-items:center;gap:12px;padding:14px 16px;margin-bottom:12px;background:#fff4d6;border:2px solid #f0c94a}
+.nwarn small{display:block;color:var(--ink-3,#777);font-size:12px;margin-top:2px}
+.nstat{margin-top:8px}.nstat .li small{line-height:1.5}
