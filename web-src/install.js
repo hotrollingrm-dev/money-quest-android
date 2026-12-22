@@ -28,4 +28,4 @@ document.addEventListener("click", e => {
   else { try { localStorage.setItem("uadiwa:installLater", Date.now() + 14 * 864e5); } catch (x) {} render(); }
 });
 /* home-screen shortcuts */
-addEventListener("load", () => { const g = new URLSearchParams(location.search).get("go"); if (g === "scan") setTimeout(() => go("money", "ot"), 300); if (g === "spend") setTimeout(() => sheetSpend(""), 400); });
+addEventListener("load", () => { const g = new URLSearchParams(location.search).get("go"); if (g === "scan") setTimeout(() => go("money", "ot"), 300); if (g === "spend") setTimeout(() => sheetSpend(""), 400); if (g === "slips") setTimeout(() => go("money", "slips"), 300); });

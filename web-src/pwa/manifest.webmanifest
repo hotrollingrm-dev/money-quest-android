@@ -17,6 +17,7 @@
   ],
   "shortcuts": [
     { "name": "สแกนใบ OT", "url": "/?go=scan", "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }] },
-    { "name": "จดรายจ่าย", "url": "/?go=spend", "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }] }
+    { "name": "จดรายจ่าย", "url": "/?go=spend", "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }] },
+    { "name": "นำเข้าสลิป", "url": "/?go=slips", "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }] }
   ]
 }

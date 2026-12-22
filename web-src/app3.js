@@ -84,8 +84,7 @@ function reclassifyPending() {
   }
 }
 function flagsOf(s) {
-  const f = []; if (s.amountConf !== "high") f.push("ยอดเงิน"); if (s.dateConf === "mismatch" || s.dateConf === "none") f.push("วันที่"); if (!s.ref) f.push("เลขอ้างอิง");
-  if (s.type === "unknown") f.push("ประเภท"); if (s.type === "expense" && s.catConf === "none") f.push("หมวด"); return f;
+  const f = []; if (s.amountConf !== "high") f.push("ยอดเงิน"); if (s.dateConf === "mismatch" || s.dateConf === "none") f.push("วันที่"); if (s.type === "unknown") f.push("ประเภท"); if (s.type === "debt" && !s.debtId) f.push("ผูกหนี้"); if (s.type === "expense" && s.catConf === "none") f.push("หมวด"); return f;
 }
 function confirmSlip(id) {
   const s = S.slips[id]; if (!s || s.status !== "pending") return;
@@ -114,7 +113,8 @@ function bankSummary(mk) {
   }
   return Object.values(rows).filter(r => r.n || r.inn || r.xin);
 }
-const INC_CAT = s => { const n = ((s.from && s.from.name) || "") + " " + ((s.memo) || ""); return /uacj|เงินเดือน|salary|payroll/i.test(n) ? "เงินเดือน/OT" : /ดอกเบี้ย|interest/i.test(n) ? "ดอกเบี้ย" : /คืน|refund/i.test(n) ? "เงินคืน" : "โอนเข้า"; };
+const INC_CATS = { salary: "เงินเดือน/OT", interest: "ดอกเบี้ย", refund: "เงินคืน", in: "โอนเข้า", other: "รายรับอื่น" };
+const INC_CAT = s => { if (s.incCat && INC_CATS[s.incCat]) return INC_CATS[s.incCat]; const n = ((s.from && s.from.name) || "") + " " + ((s.memo) || ""); return /uacj|เงินเดือน|salary|payroll/i.test(n) ? "เงินเดือน/OT" : /ดอกเบี้ย|interest/i.test(n) ? "ดอกเบี้ย" : /คืน|refund/i.test(n) ? "เงินคืน" : "โอนเข้า"; };
 const slipCat = s => s.type === "income" ? INC_CAT(s) : s.type === "debt" ? "ชำระหนี้/บัตร" : s.type === "expense" ? (E.EXP_CATS[s.cat] || "อื่น ๆ") : s.type === "transfer" ? "โอนข้ามบัญชีตัวเอง" : "ยังไม่แยก";
 const slipDir = s => s.type === "income" ? "in" : s.type === "expense" || s.type === "debt" ? "out" : "x";
 function flowSummary(mk) {
@@ -145,15 +145,20 @@ function mSlips() {
   const done = all.filter(s => s.status === "done" && s.date && E.monthKey(s.date) === view3.slipMonth).sort((a, b) => ((b.date || "") + (b.time || "")).localeCompare((a.date || "") + (a.time || "")));
   const sum = bankSummary(view3.slipMonth);
   const sign = s => s.type === "expense" || s.type === "debt" ? "−" : s.type === "income" ? "+" : "↔";
+  const FLAG_TXT = { "ยอดเงิน": s => `ยอด ${baht(s.amount || 0, (s.amount || 0) % 1 ? 2 : 0)} ตรงกับสลิปไหม?`, "วันที่": s => `วันที่ ${s.date ? dShort(s.date) : "?"} ถูกไหม?`, "ประเภท": () => "แตะ แก้ เพื่อเลือกว่ารับหรือจ่าย", "หมวด": () => "ยังไม่รู้หมวด แตะป้ายหมวดเพื่อเลือก", "ผูกหนี้": () => "เลือกหนี้ที่จ่ายก่อนยืนยัน ยอดหนี้จะได้ลดจริง" };
+  const debtsOpen = S.debts.filter(d => +d.balance > 0);
+  const catChip = s => s.type === "expense" ? `<label class="catchip"><select data-slipcat="${esc(s.id)}" aria-label="เปลี่ยนหมวด">${opt(E.EXP_CATS, s.cat || "other")}</select><span>${esc(slipCat(s))}${s.catConf === "learned" ? " · จำไว้" : ""}</span></label>`
+    : s.type === "income" ? `<label class="catchip g"><select data-slipinc="${esc(s.id)}" aria-label="เปลี่ยนหมวดรายรับ">${opt(INC_CATS, s.incCat || Object.keys(INC_CATS).find(k => INC_CATS[k] === INC_CAT(s)) || "in")}</select><span>${esc(slipCat(s))}</span></label>`
+    : s.type === "debt" ? `<label class="catchip ${s.debtId ? "" : "warn"}"><select data-slipdebt="${esc(s.id)}" aria-label="เลือกหนี้"><option value="">— เลือกหนี้ที่จ่าย</option>${debtsOpen.map(d => `<option value="${d.id}" ${s.debtId === d.id ? "selected" : ""}>${esc(d.name)} (${baht(d.balance)})</option>`).join("")}</select><span>${s.debtId ? esc((S.debts.find(d => d.id === s.debtId) || {}).name || "หนี้") : "เลือกหนี้ที่จ่าย ▾"}</span></label>` : "";
   const card = s => { const b = BANKC(s.bank && s.bank.k), fl = flagsOf(s), [tl, tc] = SL_TYPE[s.type] || SL_TYPE.unknown;
     const toOwn = s.toOwnId && S.owner.accounts.find(a => a.id === s.toOwnId);
-    const sub = s.type === "transfer" ? `→ ${toOwn ? acctLabel(toOwn) : "บัญชีของคุณ"}` : s.type === "debt" ? `→ ${esc(s.to && s.to.name || "บัตรเครดิต")} ${s.to && s.to.card ? "(" + esc(s.to.card) + ")" : ""}${s.debtId ? "" : " · ยังไม่ได้ผูกกับหนี้"}` : `→ ${esc((s.to && s.to.name) || (s.to && s.to.acct) || "ไม่ทราบผู้รับ")}`;
+    const sub = s.type === "transfer" ? `→ ${toOwn ? acctLabel(toOwn) : "บัญชีของคุณ"}` : s.type === "debt" ? `→ ${esc(s.to && s.to.name || "บัตรเครดิต")} ${s.to && s.to.card ? "(" + esc(s.to.card) + ")" : ""}` : s.type === "income" ? `จาก ${esc((s.from && s.from.name) || (s.from && s.from.acct) || "ไม่ทราบผู้โอน")}` : `→ ${esc((s.to && s.to.name) || (s.to && s.to.acct) || "ไม่ทราบผู้รับ")}`;
     return `<div class="card slipc" style="padding:16px">
       <div class="between"><span class="row" style="gap:8px"><span class="dot" style="width:12px;height:12px;background:${b.color}"></span><b>${b.short}</b><span class="muted" style="font-size:13px">${s.date ? dShort(s.date) : "?"} ${s.time || ""}</span></span><span class="dirpill ${slipDir(s)}">${slipDir(s) === "in" ? "↓ รายรับ" : slipDir(s) === "out" ? "↑ รายจ่าย" : tl}</span></div>
       <div class="between" style="margin-top:8px;align-items:flex-end"><div style="min-width:0"><div class="money" style="font-size:26px">${sign(s)}${baht(s.amount || 0, (s.amount || 0) % 1 ? 2 : 0)}</div><div class="sub" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${sub}</div></div></div>
-      ${s.type !== "transfer" ? `<div class="row" style="margin-top:8px;gap:6px"><span class="tag ${slipDir(s) === "in" ? "g" : ""}">${esc(slipCat(s))}${s.catConf === "learned" ? " · จำไว้" : ""}</span>${s.billId ? `<span class="tag g">จ่าย${esc((S.expenses.find(e => e.id === s.billId) || {}).name || "")}</span>` : ""}</div>` : ""}
+      ${s.type !== "transfer" && s.type !== "unknown" ? `<div class="row" style="margin-top:8px;gap:6px">${catChip(s)}${s.billId ? `<span class="tag g">จ่าย${esc((S.expenses.find(e => e.id === s.billId) || {}).name || "")}</span>` : ""}</div>` : ""}
       ${s.type === "transfer" && toOwn && toOwn.goalId ? `<div class="row" style="margin-top:8px"><span class="tag g">เข้าเป้าหมาย ${esc((S.goals.find(g => g.id === toOwn.goalId) || {}).name || "")}</span></div>` : ""}
-      ${fl.length ? `<div class="warnbox" style="margin-top:10px;padding:8px 12px;font-size:13px">ตรวจ: ${fl.join(" · ")}</div>` : ""}
+      ${fl.length ? `<div class="warnbox" style="margin-top:10px;padding:8px 12px;font-size:13px">${fl.map(k => (FLAG_TXT[k] || (() => k))(s)).join("<br>")}</div>` : ""}
       <div class="row" style="margin-top:12px;gap:8px;flex-wrap:nowrap"><button class="btn sm ghost" style="flex:1" data-act="slipEdit" data-id="${esc(s.id)}">แก้</button><button class="btn sm ghost" data-act="slipIgnore" data-id="${esc(s.id)}">ข้าม</button><button class="btn sm primary" style="flex:1.4" data-act="slipOk" data-id="${esc(s.id)}">ยืนยัน</button></div></div>`; };
   const clean = pend.filter(s => !flagsOf(s).length);
   return `<div class="sec-h" style="margin-top:0"><h2>รับเข้า vs จ่ายออก</h2><div class="row" style="gap:4px"><button class="icon-btn" data-act="slipM" data-n="-1" aria-label="เดือนก่อน">${I.l}</button><b style="font-size:14px">${mShort(view3.slipMonth)}</b><button class="icon-btn" data-act="slipM" data-n="1" aria-label="เดือนถัดไป">${I.r}</button></div></div>
@@ -164,28 +169,30 @@ function mSlips() {
       ${view3.slipMsg ? `<p class="sub" style="margin-top:8px">${esc(view3.slipMsg)}</p>` : ""}
       <p class="hint" style="margin-top:8px;font-size:12px;color:var(--ink-3)">ทดสอบแล้วกับสลิป ออมสิน (MyMo) · ทีทีบี · กรุงศรี — ธนาคารอื่นอ่านได้แต่อาจต้องตรวจมากขึ้น</p></div>
     ${pend.length ? `<div class="sec-h"><h2>รอตรวจ ${pend.length}</h2>${clean.length > 1 ? `<button data-act="slipOkAll">ยืนยัน ${clean.length} รายการที่ไม่มีจุดตรวจ</button>` : ""}</div><div class="stack">${pend.map(card).join("")}</div>` : ""}
-    <div class="sec-h"><h2>แยกตามบัญชี</h2></div>
+    ${S.owner.accounts.length ? `<div class="sec-h"><h2>แยกตามบัญชี</h2></div>` : ""}
     ${S.owner.accounts.length ? `<div class="stack">${(sum.length ? sum : S.owner.accounts.map(a => ({ acc: a, out: 0, inn: 0, xin: 0, xout: 0, n: 0 }))).map(r => { const b = BANKC(r.acc.bank); return `<button class="card" style="text-align:left;width:100%;border-left:6px solid ${b.color}" data-act="acctEdit" data-id="${r.acc.id}">
         <div class="between"><b>${b.name} <span class="muted" style="font-weight:500">${esc(r.acc.masks[0] || "")}</span></b>${r.acc.goalId ? `<span class="tag g">บัญชีเงินเก็บ</span>` : ""}</div>${r.acc.label ? `<div class="sub">${esc(r.acc.label)}</div>` : ""}
         <div class="kv" style="margin-top:10px"><div><small>จ่ายออก</small><b>${baht(r.out)}</b></div><div><small>รับเข้า</small><b>${baht(r.inn)}</b></div><div><small>โอนข้ามบัญชี</small><b>${baht(r.xout)} / ${baht(r.xin)}</b></div></div></button>`; }).join("")}</div>`
-      : `<div class="card empty"><b>ยังไม่รู้จักบัญชีของคุณ</b>นำเข้าสลิปแล้วระบบจะจำบัญชีผู้โอนว่าเป็นบัญชีของคุณ</div>`}
+      : ""}
     ${done.length ? `<div class="sec-h"><h2>บันทึกแล้ว · ${mShort(view3.slipMonth)}</h2></div><div class="card"><div class="list">${done.map(s => { const b = BANKC(s.bank && s.bank.k), [tl] = SL_TYPE[s.type] || SL_TYPE.unknown; return `<div class="li"><span class="dot" style="width:10px;height:10px;background:${b.color}"></span><div class="t"><b>${esc((s.to && s.to.name) || tl)}</b><small>${b.short} · ${dShort(s.date)} ${s.time || ""} · ${esc(slipCat(s))}</small></div><div class="v dv ${slipDir(s)}">${sign(s)}${baht(s.amount, s.amount % 1 ? 2 : 0)}</div><button class="link" data-act="slipUndo" data-id="${esc(s.id)}">ย้อน</button></div>`; }).join("")}</div></div>` : ""}`;
 }
 function sheetSlip(id) {
   const s = S.slips[id]; if (!s) return;
   const debts = S.debts.filter(d => +d.balance > 0);
-  openSheet(`<form data-form="slip"><div class="grab"></div><h3>แก้รายการจากสลิป</h3><div class="sub">${BANKC(s.bank && s.bank.k).name} · อ้างอิง ${esc(s.ref || "—")}</div><div class="fgrid" style="margin-top:12px">
+  openSheet(`<form data-form="slip" data-t="${s.type}"><div class="grab"></div><h3>แก้รายการจากสลิป</h3><div class="sub">${BANKC(s.bank && s.bank.k).name} · อ้างอิง ${esc(s.ref || "—")}</div><div class="fgrid" style="margin-top:12px">
     <div class="f"><label>ยอดเงิน</label><input type="number" name="amount" step="any" min="0" required value="${s.amount || ""}"></div>
     <div class="f"><label>ประเภท</label><select name="type">${opt({ expense: "รายจ่าย", income: "รายรับ", transfer: "โอนระหว่างบัญชีตัวเอง", debt: "จ่ายบัตรเครดิต/หนี้" }, s.type)}</select></div>
     <div class="f"><label>วันที่</label><input type="date" name="date" required value="${s.date || today()}"></div><div class="f"><label>เวลา</label><input type="time" name="time" value="${s.time || ""}"></div>
     <div class="f full"><label>ผู้รับ</label><input type="text" name="toName" maxlength="80" value="${esc((s.to && s.to.name) || "")}"></div>
-    <div class="f"><label>หมวด (รายจ่าย)</label><select name="cat">${opt(E.EXP_CATS, s.cat || "other")}</select></div>
-    <div class="f"><label>เป็นบิลคงที่</label><select name="bill"><option value="">— ไม่ใช่</option>${S.expenses.filter(e => e.kind === "fixed").map(e => `<option value="${e.id}" ${s.billId === e.id ? "selected" : ""}>${esc(e.name)}</option>`).join("")}</select></div>
-    <div class="f full"><label>จ่ายหนี้บัญชี</label><select name="debt"><option value="">— ไม่ผูก</option>${debts.map(d => `<option value="${d.id}" ${s.debtId === d.id ? "selected" : ""}>${esc(d.name)} (${baht(d.balance)})</option>`).join("")}</select></div></div>
+    <div class="f" data-for="expense"><label>หมวด</label><select name="cat">${opt(E.EXP_CATS, s.cat || "other")}</select></div>
+    <div class="f full" data-for="income"><label>หมวดรายรับ</label><select name="incCat">${opt(INC_CATS, s.incCat || "in")}</select></div>
+    <div class="f" data-for="expense"><label>เป็นบิลคงที่</label><select name="bill"><option value="">— ไม่ใช่</option>${S.expenses.filter(e => e.kind === "fixed").map(e => `<option value="${e.id}" ${s.billId === e.id ? "selected" : ""}>${esc(e.name)}</option>`).join("")}</select></div>
+    <div class="f full" data-for="debt"><label>จ่ายหนี้บัญชี</label><select name="debt"><option value="">— ไม่ผูก</option>${debts.map(d => `<option value="${d.id}" ${s.debtId === d.id ? "selected" : ""}>${esc(d.name)} (${baht(d.balance)})</option>`).join("")}</select></div></div>
     <p class="hint" style="margin-top:8px;font-size:12px;color:var(--ink-3)">หมวดที่เลือกจะถูกจำไว้กับผู้รับรายนี้ ครั้งหน้าใส่ให้เอง</p>
     <div class="acts"><button type="button" class="btn ghost" data-act="closeSheet">ยกเลิก</button><button class="btn primary" type="submit">บันทึกแล้วยืนยัน</button></div></form>`, f => {
       const v = formData(f); s.amount = num(v.amount); s.type = v.type; s.userType = true; s.date = v.date; s.time = v.time; s.to = Object.assign(s.to || {}, { name: v.toName.trim() });
-      s.cat = v.cat; s.userCat = true; s.catConf = "user"; s.billId = v.bill || null; s.userBill = s.billId; s.debtId = v.debt || null; s.amountConf = "high"; if (s.dateConf !== "high") s.dateConf = "user";
+      if (v.type === "debt" && !v.debt) return toast("เลือกหนี้ที่จ่ายก่อน");
+      s.incCat = v.incCat; s.cat = v.cat; s.userCat = true; s.catConf = "user"; s.billId = v.bill || null; s.userBill = s.billId; s.debtId = v.debt || null; s.amountConf = "high"; if (s.dateConf !== "high") s.dateConf = "user";
       confirmSlip(id); closeSheet(); commit(); toast("บันทึกแล้ว");
     });
 }
@@ -196,11 +203,18 @@ function sheetAcct(id) {
     <div class="f full"><label>เงินที่โอนเข้าบัญชีนี้ = เก็บเข้าเป้าหมาย</label><select name="goal"><option value="">— ไม่ใช่บัญชีเงินเก็บ</option>${S.goals.map(g => `<option value="${g.id}" ${a.goalId === g.id ? "selected" : ""}>${esc(g.name)}</option>`).join("")}</select></div></div>
     <div class="acts"><button type="button" class="btn danger" data-act="acctDel" data-id="${id}">ไม่ใช่บัญชีของฉัน</button><button class="btn primary" type="submit">บันทึก</button></div></form>`, f => { const v = formData(f); a.label = v.label.trim(); a.goalId = v.goal || null; reclassifyPending(); closeSheet(); commit(); });
 }
+document.addEventListener("change", e => {
+  const t = e.target, sl = id => S.slips[id];
+  if (t.dataset.slipcat && sl(t.dataset.slipcat)) { const s = sl(t.dataset.slipcat); s.cat = t.value; s.userCat = true; s.catConf = "user"; if (s.status === "done") { const x = S.spend.find(z => z.slip === s.id); if (x) x.cat = t.value; if (s._payeeKey) S.slipRules[s._payeeKey] = t.value; } commit(); return; }
+  if (t.dataset.slipinc && sl(t.dataset.slipinc)) { sl(t.dataset.slipinc).incCat = t.value; commit(); return; }
+  if (t.dataset.slipdebt !== undefined && t.dataset.slipdebt && sl(t.dataset.slipdebt)) { sl(t.dataset.slipdebt).debtId = t.value || null; commit(); return; }
+  if (t.name === "type" && t.form && t.form.dataset.form === "slip") { t.form.dataset.t = t.value; return; }
+});
 document.addEventListener("change", e => { if (e.target.matches("[data-slips]") && e.target.files.length) { importSlips(e.target.files); e.target.value = ""; } });
 document.addEventListener("click", e => {
   const el = e.target.closest("[data-act]"); if (!el) return; const d = el.dataset;
   const H = {
-    slipOk: () => { confirmSlip(d.id); commit(); toast("บันทึกแล้ว"); },
+    slipOk: () => { const s = S.slips[d.id]; if (s && (s.type === "unknown" || (s.type === "debt" && !s.debtId))) { toast(s.type === "debt" ? "เลือกหนี้ที่จ่ายก่อน" : "เลือกประเภทก่อน"); return sheetSlip(d.id); } confirmSlip(d.id); commit(); toast("บันทึกแล้ว"); },
     slipOkAll: () => { let n = 0; for (const s of Object.values(S.slips)) if (s.status === "pending" && !flagsOf(s).length) { confirmSlip(s.id); n++; } commit(); toast(`ยืนยัน ${n} รายการ`); },
     slipIgnore: () => { S.slips[d.id].status = "ignored"; commit(); }, slipUndo: () => { undoSlip(d.id); commit(); },
     slipEdit: () => sheetSlip(d.id), slipM: () => { view3.slipMonth = E.addMonths(view3.slipMonth, +d.n); render(); },
