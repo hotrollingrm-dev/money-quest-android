@@ -253,8 +253,8 @@ const EV_COL = { company: "#E2628F", sub: "#78B536", shift: "", appt: "var(--lav
 function dayEvents(d) {
   const ev = [], mk = E.monthKey(d);
   for (const a of S.planner.appts) if (E.apptOccurrences(a, d, d).length) ev.push({ k: a.type === "วันเกิด" ? "birthday" : "appt", t: a.time || "", title: a.title, sub: [a.place, a.type].filter(Boolean).join(" · "), act: `data-act="editAppt" data-id="${a.id}"` });
-  for (const r of E.debtSchedule(S, mk, today())) if (r.due === d && r.status !== "closed") ev.push({ k: "debt", t: "", title: `ผ่อน ${r.debt.name}`, sub: `${baht(r.planned)} · ${r.status === "paid" ? "จ่ายแล้ว" : r.status === "overdue" ? "เลยกำหนด" : "ครบกำหนด"}`, act: `data-act="goMoney" data-sub="debt"` });
-  for (const f of E.expenseMonth(S, mk).fixed) if (f.due === d) ev.push({ k: "bill", t: "", title: f.item.name, sub: `${baht(f.planned)} · ${f.status === "paid" ? "จ่ายแล้ว" : "ยังไม่จ่าย"}`, act: `data-act="goMoney" data-sub="expense"` });
+  if (!LITE) for (const r of E.debtSchedule(S, mk, today())) if (r.due === d && r.status !== "closed") ev.push({ k: "debt", t: "", title: `ผ่อน ${r.debt.name}`, sub: `${baht(r.planned)} · ${r.status === "paid" ? "จ่ายแล้ว" : r.status === "overdue" ? "เลยกำหนด" : "ครบกำหนด"}`, act: `data-act="goMoney" data-sub="debt"` });
+  if (!LITE) for (const f of E.expenseMonth(S, mk).fixed) if (f.due === d) ev.push({ k: "bill", t: "", title: f.item.name, sub: `${baht(f.planned)} · ${f.status === "paid" ? "จ่ายแล้ว" : "ยังไม่จ่าย"}`, act: `data-act="goMoney" data-sub="expense"` });
   for (const t of S.planner.todos) if (t.due === d) ev.push({ k: "todo", t: "", title: t.title, sub: t.done ? "เสร็จแล้ว" : "To-do", act: `data-act="todo" data-id="${t.id}"` });
   if (coEv(d)) ev.unshift({ k: "company", t: "", title: coEv(d).th, sub: `ปฏิทินบริษัท UACJ · ${coEv(d).en}`, act: "" });
   if (coSub(d)) ev.unshift({ k: "sub", t: "", title: "เปลี่ยนวันทำงาน (Substitution of working days)", sub: `Team ${S.profile.team} · ตามปฏิทินบริษัท`, act: "" });
@@ -340,9 +340,9 @@ function pProfile() {
   <div class="mgrid"><div class="stack">${typeof installCard === "function" ? installCard(false) : ""}
     <div class="card"><b>ข้อมูลส่วนตัว</b><div class="fgrid" style="margin-top:12px"><div class="f full"><label>ชื่อ</label><input type="text" maxlength="30" data-bind="profile.name" value="${esc(S.profile.name)}" placeholder="ชื่อเล่น"></div>
       <div class="f"><label>ทีม (ตารางกะ)</label><select data-bind="profile.team">${"ABC".split("").map(t => `<option ${S.profile.team === t ? "selected" : ""}>${t}</option>`).join("")}</select></div>
-      <div class="f"><label>วันเงินเดือนออก</label><input type="number" min="1" max="31" data-bind="profile.payday" value="${S.profile.payday}"></div></div></div>
-    <div class="card"><b>ตั้งค่า</b><div class="list" style="margin-top:4px">
-      ${[["brief", "เงินเดือนและสูตร OT", "money", "salary"], ["receipt", "ภาษีและค่าลดหย่อน", "money", "salary"], ["cal", "ตารางกะ", "planner", "shift"], ["target", "เป้าหมายและน้ำหนัก Journey", "journey", ""], ["card", "หนี้สิน", "money", "debt"], ["cart", "งบรายจ่าย", "money", "expense"]].map(([ic, t, tab, sub]) => `<button class="li" data-act="goSet" data-tab="${tab}" data-sub="${sub}"><div class="ic">${art(ic)}</div><div class="t"><b>${t}</b></div>${I.r}</button>`).join("")}</div></div>
+      ${LITE ? "" : `<div class="f"><label>วันเงินเดือนออก</label><input type="number" min="1" max="31" data-bind="profile.payday" value="${S.profile.payday}"></div>`}</div></div>
+    ${LITE ? "" : `<div class="card"><b>ตั้งค่า</b><div class="list" style="margin-top:4px">
+      ${[["brief", "เงินเดือนและสูตร OT", "money", "salary"], ["receipt", "ภาษีและค่าลดหย่อน", "money", "salary"], ["cal", "ตารางกะ", "planner", "shift"], ["target", "เป้าหมายและน้ำหนัก Journey", "journey", ""], ["card", "หนี้สิน", "money", "debt"], ["cart", "งบรายจ่าย", "money", "expense"]].map(([ic, t, tab, sub]) => `<button class="li" data-act="goSet" data-tab="${tab}" data-sub="${sub}"><div class="ic">${art(ic)}</div><div class="t"><b>${t}</b></div>${I.r}</button>`).join("")}</div></div>`}
     <div class="card"><b>การแจ้งเตือน</b><p class="sub" style="margin-top:6px">แอปนี้เปิดผ่านเว็บของ Claude จึงส่งการแจ้งเตือนเด้งบนมือถือเองไม่ได้ ตอนนี้ทำได้ 2 แบบ:</p>
       <div class="list"><div class="li"><div class="ic">${art("bell")}</div><div class="t"><b>เตือนในแอป</b><small>นัดหมาย บิล หนี้ใกล้ครบกำหนด แสดงบนหน้า Home ตามเวลาที่ตั้ง</small></div><span class="tag g">เปิดอยู่</span></div>
       <div class="li"><div class="ic">${art("phonebell")}</div><div class="t"><b>เตือนจริงบนมือถือ</b><small>เพิ่มนัดหมาย/กะลง Google Calendar แล้วให้ปฏิทินในมือถือเตือน หรือส่งออกไฟล์ปฏิทินด้านล่าง</small></div></div></div>
@@ -591,9 +591,10 @@ async function importFile(file) {
 }
 
 /* ───────── render & events ───────── */
-const TABS = [["home", "หน้าหลัก", "house"], ["money", "เงิน", "wallet"], ["scan", "สแกน OT", "scan"], ["journey", "ผจญภัย", "peak"], ["planner", "แผน", "cal"]];
+const TABS = LITE ? [["home", "หน้าหลัก", "house"], ["scan", "เพิ่มนัด", "cal"], ["planner", "ตารางกะ & นัด", "cal"]] : [["home", "หน้าหลัก", "house"], ["money", "เงิน", "wallet"], ["scan", "สแกน OT", "scan"], ["journey", "ผจญภัย", "peak"], ["planner", "แผน", "cal"]];
 function render() {
-  $("#nav").innerHTML = TABS.map(([k, l, ic]) => k === "scan" ? `<button class="scanfab" data-act="quickScan" aria-label="สแกนใบ OT ด่วน"><span class="fab">${art("scan", 64, "flat")}</span><span>${l}</span></button>` : `<button data-act="go" data-tab="${k}" ${view.tab === k ? 'aria-current="page"' : ""}><span class="nic">${art(ic, 34, "flat")}</span><span>${l}</span></button>`).join("");
+  $("#nav").innerHTML = TABS.map(([k, l, ic]) => k === "scan" ? `<button class="scanfab" data-act="${LITE ? "editAppt" : "quickScan"}" data-id="" aria-label="${LITE ? "เพิ่มนัดหมาย" : "สแกนใบ OT ด่วน"}"><span class="fab">${art(ic, 64, "flat")}</span><span>${l}</span></button>` : `<button data-act="go" data-tab="${k}" ${view.tab === k ? 'aria-current="page"' : ""}><span class="nic">${art(ic, 34, "flat")}</span><span>${l}</span></button>`).join("");
+  if (LITE && (view.tab === "money" || view.tab === "journey")) view.tab = "home";
   $("#main").innerHTML = ({ home: pHome, money: pMoney, journey: pJourney, planner: pPlanner, profile: pProfile }[view.tab] || pHome)();
   if (view.tab === "home") initDial();
 }

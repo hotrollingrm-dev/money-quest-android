@@ -21,6 +21,7 @@ if (NATIVE) {
 /* ── automatic slip import from bank albums ── */
 function slipScanState() { S.slipScan = S.slipScan || { auto: true, last: 0 }; return S.slipScan; }
 async function scanAlbums(manual) {
+  if (LITE) return;
   if (!NATIVE || nview.scanning || view3.slipBusy) return;
   const st = slipScanState(); if (!st.auto && !manual) return;
   try { nview.perm = (await MQN.photoPermission()).granted; } catch (e) { nview.perm = false; }
@@ -78,8 +79,8 @@ async function doSchedule() {
       for (const m of (a.remind && a.remind.length ? a.remind : [0])) { const t = new Date(base.getTime() - m * 6e4); if (t > now) out.push({ id: id++, title: a.title, body: `${dShort(d)}${a.time ? " " + a.time : ""}${a.place ? " · " + a.place : ""}`, schedule: { at: t, allowWhileIdle: true }, channelId: "mq" }); } }
     const mk = E.monthKey(td);
     for (const m of [mk, E.addMonths(mk, 1)]) {
-      if (cfg.debt) for (const r of E.debtSchedule(S, m, td)) if (r.status === "planned") { const t = at9(E.addDays(r.due, -1)); if (t > now) out.push({ id: id++, title: `พรุ่งนี้ครบกำหนด ${r.debt.name}`, body: `${baht(r.planned)} · ${dShort(r.due)}`, schedule: { at: t, allowWhileIdle: true }, channelId: "mq" }); }
-      if (cfg.bill) for (const f of E.expenseMonth(S, m).fixed) if (f.status !== "paid") { const t = at9(f.due); if (t > now) out.push({ id: id++, title: `จ่าย${f.item.name}`, body: `${baht(f.planned - f.paid)} วันนี้`, schedule: { at: t, allowWhileIdle: true }, channelId: "mq" }); }
+      if (cfg.debt && !LITE) for (const r of E.debtSchedule(S, m, td)) if (r.status === "planned") { const t = at9(E.addDays(r.due, -1)); if (t > now) out.push({ id: id++, title: `พรุ่งนี้ครบกำหนด ${r.debt.name}`, body: `${baht(r.planned)} · ${dShort(r.due)}`, schedule: { at: t, allowWhileIdle: true }, channelId: "mq" }); }
+      if (cfg.bill && !LITE) for (const f of E.expenseMonth(S, m).fixed) if (f.status !== "paid") { const t = at9(f.due); if (t > now) out.push({ id: id++, title: `จ่าย${f.item.name}`, body: `${baht(f.planned - f.paid)} วันนี้`, schedule: { at: t, allowWhileIdle: true }, channelId: "mq" }); }
     }
     out.sort((a, b) => a.schedule.at - b.schedule.at);
     const list = out.slice(0, 60); if (list.length) await LN.schedule({ notifications: list });
@@ -92,13 +93,13 @@ function notifyCard() {
   const c = notifyCfg();
   const sw = (k, l) => `<label class="li" style="cursor:pointer"><input type="checkbox" data-act-chk="notify.${k}" ${c[k] ? "checked" : ""} style="width:22px;height:22px;accent-color:#E9A300"><div class="t"><b>${l}</b></div></label>`;
   const fmt = at => { const d = new Date(at); return `${dShort(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`)} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; };
-  const st = nview.notifyOK === false ? "" : `<div class="nstat"><div class="li"><div class="t"><b>${nview.notifN || 0} การเตือนตั้งไว้แล้ว</b><small>${nview.notifNext && nview.notifNext.length ? "ถัดไป: " + nview.notifNext.map(n => `${esc(n.t)} · ${fmt(n.at)}`).join("<br>") : "ยังไม่มีนัด/หนี้/บิลที่ต้องเตือน"}</small></div></div>
+  const st = nview.notifyOK === false ? "" : `<div class="nstat"><div class="li"><div class="t"><b>${nview.notifN || 0} การเตือนตั้งไว้แล้ว</b><small>${nview.notifNext && nview.notifNext.length ? "ถัดไป: " + nview.notifNext.map(n => `${esc(n.t)} · ${fmt(n.at)}`).join("<br>") : (LITE ? "ยังไม่มีนัดที่ต้องเตือน" : "ยังไม่มีนัด/หนี้/บิลที่ต้องเตือน")}</small></div></div>
     ${nview.exactOK === false ? `<div class="warnbox" style="margin-top:6px">เตือนตรงเวลายังไม่เปิด อาจเด้งช้าหรือไม่เด้ง <button class="link" data-act="askExact" style="margin-left:auto">เปิด</button></div>` : ""}
     ${nview.notifErr ? `<div class="warnbox" style="margin-top:6px">ตั้งเตือนไม่สำเร็จ: ${esc(nview.notifErr)}</div>` : ""}
     <div class="row" style="margin-top:8px;gap:8px"><button class="btn sm ghost" data-act="testNotif">ทดสอบเด้งใน 10 วิ</button></div>
     <p class="hint" style="margin-top:8px;font-size:12px;color:var(--ink-3)">Samsung: ตั้งค่า → แอป → UAดิวะ! → แบตเตอรี่ → <b>ไม่จำกัด</b> และอย่าให้อยู่ใน "แอปที่หลับลึก" ไม่งั้นระบบจะกินการเตือน</p></div>`;
   return `<div class="card"><b>แจ้งเตือนบนมือถือ</b>${st}${nview.notifyOK === false ? `<div class="warnbox" style="margin-top:8px">ยังไม่ได้อนุญาตการแจ้งเตือน <button class="link" data-act="askNotify" style="margin-left:auto">อนุญาต</button></div>` : ""}
-    <div class="list" style="margin-top:4px">${sw("shift", "ก่อนเข้ากะ")}${sw("appt", "นัดหมาย (ตามเวลาที่ตั้งในนัด)")}${sw("debt", "หนี้ครบกำหนด (ก่อน 1 วัน 09:00)")}${sw("bill", "บิลครบกำหนด (09:00)")}</div>
+    <div class="list" style="margin-top:4px">${sw("shift", "ก่อนเข้ากะ")}${sw("appt", "นัดหมาย (ตามเวลาที่ตั้งในนัด)")}${LITE ? "" : sw("debt", "หนี้ครบกำหนด (ก่อน 1 วัน 09:00)") + sw("bill", "บิลครบกำหนด (09:00)")}</div>
     <div class="f" style="margin-top:8px"><label>เตือนก่อนเข้ากะ (นาที)</label><input type="number" min="5" max="240" data-bind="notify.shiftBefore" value="${c.shiftBefore}"></div></div>`;
 }
 
@@ -151,7 +152,7 @@ function versionCard() {
 if (NATIVE) {
   const _mSlips = mSlips; mSlips = () => slipNativeCard() + _mSlips();
   const _nHome = pHome; pHome = () => { const h = _nHome(); const bad = nview.notifyOK === false ? ["ยังไม่ได้อนุญาตแจ้งเตือน", "askNotify", "อนุญาต"] : nview.exactOK === false ? ["เตือนตรงเวลายังไม่เปิด นัดอาจไม่เด้ง", "askExact", "เปิด"] : nview.notifErr ? ["ตั้งเตือนไม่สำเร็จ", "go", "ดู"] : null;
-    return bad ? `<div class="card nwarn">${art("bell", 40)}<div style="flex:1;min-width:0"><b>${bad[0]}</b><small>นัด กะ และหนี้จะไม่เด้งเตือนจนกว่าจะแก้</small></div><button class="btn sm primary" data-act="${bad[1]}" ${bad[1] === "go" ? 'data-tab="profile"' : ""}>${bad[2]}</button></div>` + h : h; };
+    return bad ? `<div class="card nwarn">${art("bell", 40)}<div style="flex:1;min-width:0"><b>${bad[0]}</b><small>${LITE ? "นัดหมายและกะ" : "นัด กะ และหนี้"}จะไม่เด้งเตือนจนกว่าจะแก้</small></div><button class="btn sm primary" data-act="${bad[1]}" ${bad[1] === "go" ? 'data-tab="profile"' : ""}>${bad[2]}</button></div>` + h : h; };
   const _pProfile = pProfile; pProfile = () => { const h = _pProfile(); return h.replace('<div class="card"><b>การแจ้งเตือน</b>', notifyCard() + versionCard() + '<div class="card hidden"><b>การแจ้งเตือน</b>'); };
   const _pHome = pHome; pHome = () => updateBanner() + _pHome();
   const _commit = commit; commit = (o = {}) => { _commit(o); scheduleNotifications(); pushWidget(); };

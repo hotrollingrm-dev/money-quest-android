@@ -31,6 +31,8 @@ const I = {
 
 /* ───────── roster (UACJ 3G2S Rev.01) & custom cycle ───────── */
 const CAL_LEN = CAL.A.length;
+/* Lite mode: the app keeps only the shift schedule + appointment reminders (money, slips, OT, journey hidden; data kept). */
+const LITE = true;
 function rosterCode(team, date) {
   let i = E.diffDays(CAL_START, date);
   if (i >= 0 && i < CAL_LEN) return { c: CAL[team][i], est: false };
@@ -191,8 +193,8 @@ function remindersSoon(horizonH = 36) {
       if (fire.length) out.push({ kind: "appt", at, title: a.title, sub: `${dShort(d)}${a.time ? " · " + a.time : ""}${a.place ? " · " + a.place : ""}`, id: a.id, date: d });
     }
   }
-  for (const r of E.debtSchedule(S, E.monthKey(td), td)) if ((r.status === "planned" && E.diffDays(td, r.due) <= 3) || r.status === "overdue") out.push({ kind: "debt", at: E.parse(r.due), title: `${r.status === "overdue" ? "เลยกำหนด" : "ครบกำหนด"}: ${r.debt.name}`, sub: `${dShort(r.due)} · ${baht(r.planned)}`, overdue: r.status === "overdue" });
-  for (const f of E.expenseMonth(S, E.monthKey(td)).fixed) if (f.status !== "paid" && E.diffDays(td, f.due) >= 0 && E.diffDays(td, f.due) <= 3) out.push({ kind: "bill", at: E.parse(f.due), title: `จ่าย${f.item.name}`, sub: `${dShort(f.due)} · ${baht(f.planned - f.paid)}` });
+  if (!LITE) for (const r of E.debtSchedule(S, E.monthKey(td), td)) if ((r.status === "planned" && E.diffDays(td, r.due) <= 3) || r.status === "overdue") out.push({ kind: "debt", at: E.parse(r.due), title: `${r.status === "overdue" ? "เลยกำหนด" : "ครบกำหนด"}: ${r.debt.name}`, sub: `${dShort(r.due)} · ${baht(r.planned)}`, overdue: r.status === "overdue" });
+  if (!LITE) for (const f of E.expenseMonth(S, E.monthKey(td)).fixed) if (f.status !== "paid" && E.diffDays(td, f.due) >= 0 && E.diffDays(td, f.due) <= 3) out.push({ kind: "bill", at: E.parse(f.due), title: `จ่าย${f.item.name}`, sub: `${dShort(f.due)} · ${baht(f.planned - f.paid)}` });
   return out.sort((a, b) => a.at - b.at);
 }
 
@@ -245,7 +247,8 @@ function sceneHTML(d) {
     const mk = E.monthKey(td), av = E.available(S, mk, td), ds = E.debtSchedule(S, mk, td);
     const over = ds.find(r => r.status === "overdue"), soon = ds.find(r => r.status === "planned" && E.diffDays(td, r.due) >= 0 && E.diffDays(td, r.due) <= 1);
     const ap = S.planner.appts.find(a => E.apptOccurrences(a, td, td).length);
-    if (S.pay.salary && av.safe < 0) { pose = "surprised"; line = "ใช้เงินเกินงบแล้วนะ!"; }
+    if (LITE) {}
+    else if (S.pay.salary && av.safe < 0) { pose = "surprised"; line = "ใช้เงินเกินงบแล้วนะ!"; }
     else if (over) { pose = "think"; line = `${over.debt.name} เลยกำหนดจ่ายแล้ว`; }
     else if (soon) { pose = "think"; line = `${soon.due === td ? "วันนี้" : "พรุ่งนี้"}ครบจ่าย ${soon.debt.name}`; }
     else if (ap) { pose = "wave"; line = `วันนี้มีนัด: ${ap.title}`; }
@@ -406,8 +409,8 @@ function pHome() {
     <button data-act="editAppt" data-id="">${art("cal", 52)}<span>เพิ่มนัด</span></button></div>`;
   const up = [];
   for (const a of S.planner.appts) for (const d of E.apptOccurrences(a, td, E.addDays(td, 30))) up.push({ d, t: a.time || "", title: a.title, sub: a.place || a.note || "", ic: a.type === "วันเกิด" ? "cake" : a.type === "งาน" ? "tool" : "pin", hue: a.type === "วันเกิด" ? "pink" : "blu", act: `data-act="editAppt" data-id="${a.id}"` });
-  for (const r of E.debtSchedule(S, mk, td)) if (r.status !== "paid" && r.status !== "closed") up.push({ d: r.due, t: "", title: `ผ่อน ${r.debt.name}`, sub: baht(r.planned), ic: "card", hue: "red", act: `data-act="goMoney" data-sub="debt"`, bad: r.status === "overdue" });
-  for (const f of E.expenseMonth(S, mk).fixed) if (f.status !== "paid" && f.due >= td) up.push({ d: f.due, t: "", title: f.item.name, sub: baht(f.planned - f.paid), ic: "receipt", hue: "grn", act: `data-act="goMoney" data-sub="expense"` });
+  if (!LITE) for (const r of E.debtSchedule(S, mk, td)) if (r.status !== "paid" && r.status !== "closed") up.push({ d: r.due, t: "", title: `ผ่อน ${r.debt.name}`, sub: baht(r.planned), ic: "card", hue: "red", act: `data-act="goMoney" data-sub="debt"`, bad: r.status === "overdue" });
+  if (!LITE) for (const f of E.expenseMonth(S, mk).fixed) if (f.status !== "paid" && f.due >= td) up.push({ d: f.due, t: "", title: f.item.name, sub: baht(f.planned - f.paid), ic: "receipt", hue: "grn", act: `data-act="goMoney" data-sub="expense"` });
   for (const t of S.planner.todos) if (!t.done && t.due) up.push({ d: t.due, t: "", title: t.title, sub: "To-do", ic: "list", hue: "tea", act: `data-act="goPlanner" data-sub="todo"` });
   for (const [d, e] of Object.entries(CO_EV)) if (d >= td && d <= E.addDays(td, 60)) up.push({ d, t: "", title: e.th, sub: `ปฏิทินบริษัท · ${e.en}`, ic: EV_ART[e.k], hue: e.k === "party" ? "pink" : "blu", act: `data-act="planDay" data-d="${d}"` });
   up.sort((a, b) => (a.d + a.t).localeCompare(b.d + b.t));
@@ -418,18 +421,18 @@ function pHome() {
     <div class="htop"><div class="who"><small>${greet}</small><b>${esc(name)}</b></div>
       <span class="row" style="gap:10px"><button class="b3 sq" data-act="goPlanner" data-sub="appts" aria-label="การเตือน">${art("bell", 30, "flat")}${rem.length ? `<i class="badge-n">${rem.length}</i>` : ""}</button>
       <button class="b3 sq" data-act="go" data-tab="profile" aria-label="โปรไฟล์">${art("user", 30, "flat")}</button></span></div></section>
-  <button class="card mstrip" data-act="go" data-tab="journey">${art("paw", 46)}<span style="flex:1"><small><b>${done} / ${ms.length || 0}</b> ภารกิจเดือนนี้ · Lv.${lv.lv}</small><span class="pbar"><i style="width:${pct * 100}%"></i></span></span><b class="pp">${Math.round(pct * 100)}%</b></button>
+  ${LITE ? "" : `<button class="card mstrip" data-act="go" data-tab="journey">${art("paw", 46)}<span style="flex:1"><small><b>${done} / ${ms.length || 0}</b> ภารกิจเดือนนี้ · Lv.${lv.lv}</small><span class="pbar"><i style="width:${pct * 100}%"></i></span></span><b class="pp">${Math.round(pct * 100)}%</b></button>`}
   ${typeof installCard === "function" ? installCard(true) : ""}
   <div class="between dayrow"><h2 id="dayHead">${dsel === td ? `วันนี้ · ${dShort(dsel)}` : dLong(dsel).replace(/ \d{4}$/, "")}</h2><span class="muted" style="font-size:12px;font-weight:700">ลากหมุน · แตะ 2 ครั้งดูทั้งเดือน</span></div>
   <div id="dialWrap">${view.homeMonth ? monthHTML() : dialHTML()}</div>
-  <div class="home-grid"><div class="stack"><div id="heroBox">${heroHTML(dsel)}</div>${quick}${cash}</div>
+  <div class="home-grid"><div class="stack"><div id="heroBox">${heroHTML(dsel)}</div>${LITE ? "" : quick + cash}</div>
   <div class="stack">
     ${rem.length ? `<div class="card"><div class="between" style="margin-bottom:6px"><b class="row" style="gap:8px">${art("bell", 30)} เตือนเร็ว ๆ นี้</b><span class="tag y">${rem.length}</span></div>${rem.slice(0, 4).map(r => `<div class="li"><span class="dot" style="background:${r.overdue ? "var(--bad)" : r.kind === "appt" ? "var(--lav-ink)" : "var(--sun-deep)"}"></span><div class="t"><b>${esc(r.title)}</b><small>${esc(r.sub)}</small></div></div>`).join("")}</div>` : ""}
     <div class="sec-h" style="margin-top:4px"><h2>กำลังจะถึง</h2><button data-act="goPlanner" data-sub="calendar">ดูทั้งหมด</button></div>
-    ${qc ? `<div class="qcards">${qc}</div>` : `<div class="card empty">${miloSVG("idle", { cls: "mini" })}<b>ยังไม่มีนัดหมายหรือบิลใน 30 วัน</b>กดปุ่ม เพิ่มนัด ด้านบนได้เลย</div>`}
-    <button class="card jmini" data-act="go" data-tab="journey">${miniMountain(jp.overall)}
+    ${qc ? `<div class="qcards">${qc}</div>` : `<div class="card empty">${miloSVG("idle", { cls: "mini" })}<b>${LITE ? "ยังไม่มีนัดหมายใน 30 วัน" : "ยังไม่มีนัดหมายหรือบิลใน 30 วัน"}</b>กดปุ่ม เพิ่มนัด ${LITE ? "ด้านล่าง" : "ด้านบน"}ได้เลย</div>`}
+    ${LITE ? "" : `<button class="card jmini" data-act="go" data-tab="journey">${miniMountain(jp.overall)}
       <div class="t"><div class="sub">การผจญภัยของ MILO · Lv.${lv.lv}</div><div class="pct">${Math.round(jp.overall * 100)}%</div>
-      <div class="sub" style="margin-top:4px">${next ? `ถัดไป: <b style="color:var(--ink)">${next.name}</b> — ${next.sub}` : "ถึงยอดเขาแล้ว!"}</div></div></button>
+      <div class="sub" style="margin-top:4px">${next ? `ถัดไป: <b style="color:var(--ink)">${next.name}</b> — ${next.sub}` : "ถึงยอดเขาแล้ว!"}</div></div></button>`}
   </div></div>`;
 }
 function sampleBanner() { return sampleMode() ? `<div class="warnbox" style="margin-bottom:14px"><b>โหมดข้อมูลตัวอย่าง</b> — ไม่บันทึก ไม่ปนกับข้อมูลจริง <button class="link" data-act="sampleOff" style="margin-left:auto">ออก</button></div>` : ""; }
