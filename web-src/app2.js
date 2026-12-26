@@ -252,7 +252,7 @@ const PTABS = [["calendar", "ปฏิทิน", "cal"], ["shift", "ตาร�
 const EV_COL = { company: "#E2628F", sub: "#78B536", shift: "", appt: "var(--lav-ink)", birthday: "var(--sun-deep)", debt: "var(--bad)", bill: "var(--cocoa)", todo: "var(--olive)", payday: "var(--good)" };
 function dayEvents(d) {
   const ev = [], mk = E.monthKey(d);
-  for (const a of S.planner.appts) if (E.apptOccurrences(a, d, d).length) ev.push({ k: a.type === "วันเกิด" ? "birthday" : "appt", t: a.time || "", title: a.title, sub: [a.place, a.type].filter(Boolean).join(" · "), act: `data-act="editAppt" data-id="${a.id}"` });
+  for (const a of S.planner.appts) if (E.apptOccurrences(a, d, d).length) ev.push({ id: a.id, k: a.type === "วันเกิด" ? "birthday" : "appt", t: a.time || "", title: a.title, sub: [a.place, a.type].filter(Boolean).join(" · "), act: `data-act="editAppt" data-id="${a.id}"` });
   if (!LITE) for (const r of E.debtSchedule(S, mk, today())) if (r.due === d && r.status !== "closed") ev.push({ k: "debt", t: "", title: `ผ่อน ${r.debt.name}`, sub: `${baht(r.planned)} · ${r.status === "paid" ? "จ่ายแล้ว" : r.status === "overdue" ? "เลยกำหนด" : "ครบกำหนด"}`, act: `data-act="goMoney" data-sub="debt"` });
   if (!LITE) for (const f of E.expenseMonth(S, mk).fixed) if (f.due === d) ev.push({ k: "bill", t: "", title: f.item.name, sub: `${baht(f.planned)} · ${f.status === "paid" ? "จ่ายแล้ว" : "ยังไม่จ่าย"}`, act: `data-act="goMoney" data-sub="expense"` });
   for (const t of S.planner.todos) if (t.due === d) ev.push({ k: "todo", t: "", title: t.title, sub: t.done ? "เสร็จแล้ว" : "To-do", act: `data-act="todo" data-id="${t.id}"` });
@@ -273,7 +273,7 @@ function agenda(d) {
   const sh = shiftOf(d), ev = dayEvents(d);
   const shiftRow = `<button class="it" data-act="shiftDay" data-d="${d}"><span class="tm">${isWork(sh.c) ? times(sh.c)[0] : "—"}</span><span class="st" style="background:var(--${sh.c})"></span><span><b>${SHN[sh.c]}${sh.sw ? " · สลับกะ" : ""}</b><small>${isWork(sh.c) ? times(sh.c).join("–") + " · " : ""}Team ${S.profile.team}${sh.est ? " · ประมาณการ" : ""}${HOL[d] ? " · " + HOL[d][0] : ""}</small></span><span class="tag">แก้กะ</span></button>`;
   const others = otherTeams().length ? `<div class="it" style="cursor:default"><span class="tm muted" style="font-size:12px">ทีมอื่น</span><span></span><span class="row" style="gap:6px 14px">${teamLine(d)}</span><span></span></div>` : "";
-  return shiftRow + others + ev.map(e => `<button class="it" ${e.act}><span class="tm">${e.t || "ทั้งวัน"}</span><span class="st" style="background:${EV_COL[e.k]}"></span><span><b>${esc(e.title)}</b><small>${esc(e.sub)}</small></span><span></span></button>`).join("");
+  return shiftRow + others + ev.map(e => (h => e.id ? swipeRow(e.id, h) : h)(`<button class="it" ${e.act}><span class="tm">${e.t || "ทั้งวัน"}</span><span class="st" style="background:${EV_COL[e.k]}"></span><span><b>${esc(e.title)}</b><small>${esc(e.sub)}</small></span><span></span></button>`)).join("");
 }
 function plCalendar() {
   const mk = view.calMonth, td = today(), sel = view.sel;
@@ -324,7 +324,8 @@ function plAppts() {
   occ.sort((x, y) => (x.d + (x.a.time || "")).localeCompare(y.d + (y.a.time || "")));
   const prio = { 1: "สำคัญมาก", 2: "ปกติ", 3: "ไม่ด่วน" };
   return `<div class="card"><div class="list">${occ.slice(0, 40).map(({ a, d }) => { const sh = shiftOf(d); const clash = a.time && isWork(sh.c) && (crosses(sh.c) ? (a.time >= times(sh.c)[0] || a.time < times(sh.c)[1]) : (a.time >= times(sh.c)[0] && a.time < times(sh.c)[1]));
-    return `<button class="li" data-act="editAppt" data-id="${a.id}"><div class="ic">${art(a.type === "วันเกิด" ? "cake" : a.type === "วันสำคัญ" ? "star" : a.type === "งาน" ? "tool" : "pin")}</div><div class="t"><b>${esc(a.title)}</b><small>${dLong(d)}${a.time ? " · " + a.time : ""}${a.place ? " · " + esc(a.place) : ""}${a.repeat && a.repeat !== "none" ? " · ซ้ำ" : ""}</small>${clash ? `<small style="color:var(--warn);display:block">ชนเวลา${SHN[sh.c]}</small>` : ""}</div><span class="tag ${a.priority == 1 ? "r" : ""}">${prio[a.priority || 2]}</span></button>`; }).join("") || `<div class="empty"><b>ยังไม่มีนัดหมาย</b>กดปุ่ม + มุมขวาบนเพื่อเพิ่ม</div>`}</div></div>
+    return swipeRow(a.id, `<button class="li" data-act="editAppt" data-id="${a.id}"><div class="ic">${art(a.type === "วันเกิด" ? "cake" : a.type === "วันสำคัญ" ? "star" : a.type === "งาน" ? "tool" : "pin")}</div><div class="t"><b>${esc(a.title)}</b><small>${dLong(d)}${a.time ? " · " + a.time : ""}${a.place ? " · " + esc(a.place) : ""}${a.repeat && a.repeat !== "none" ? " · ซ้ำ" : ""}</small>${clash ? `<small style="color:var(--warn);display:block">ชนเวลา${SHN[sh.c]}</small>` : ""}</div><span class="tag ${a.priority == 1 ? "r" : ""}">${prio[a.priority || 2]}</span></button>`); }).join("") || `<div class="empty"><b>ยังไม่มีนัดหมาย</b>กดปุ่ม + มุมขวาบนเพื่อเพิ่ม</div>`}</div></div>
+    <p class="sub" style="margin-top:12px">ปัดซ้ายที่นัดเพื่อลบ · แตะเพื่อแก้</p>${braceCard()}
     <p class="sub" style="margin-top:12px">การเตือนแสดงในหน้า Home ล่วงหน้าตามที่ตั้งไว้ · ถ้าต้องการให้มือถือเด้งเตือนแม้ปิดแอป ให้กด “เพิ่มลง Google Calendar” ในนัดหมายนั้น</p>`;
 }
 function plTodo() {
@@ -462,9 +463,10 @@ function sheetAppt(id, date) {
   const custom = (a.remind || []).filter(m => ![1440, 180, 30].includes(m))[0];
   let gcal = ""; if (id && a.date) { const s = a.date.replace(/-/g, "") + (a.time ? "T" + a.time.replace(":", "") + "00" : ""), e = a.time ? a.date.replace(/-/g, "") + "T" + a.time.replace(":", "") + "00" : E.addDays(a.date, 1).replace(/-/g, "");
     gcal = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(a.title)}&dates=${s}/${e}&ctz=Asia/Bangkok&location=${encodeURIComponent(a.place || "")}&details=${encodeURIComponent(a.note || "")}${a.repeat && a.repeat !== "none" ? "&recur=RRULE:FREQ=" + a.repeat.toUpperCase() : ""}`; }
-  openSheet(`<form data-form="appt"><div class="grab"></div><h3>${id ? "แก้นัดหมาย" : "นัดหมายใหม่"}</h3><div class="fgrid" style="margin-top:12px">
+  openSheet(`<form data-form="appt"><div class="grab"></div><h3>${id ? "แก้นัดหมาย" : "นัดหมายใหม่"}</h3>${id ? "" : quickBtns()}<div class="fgrid" style="margin-top:12px">
     <div class="f full"><label>ชื่อกิจกรรม</label><input type="text" name="title" required maxlength="60" value="${esc(a.title || "")}" placeholder="เช่น เปลี่ยนเหล็กจัดฟัน"></div>
     <div class="f"><label>วันที่</label><input type="date" name="date" required value="${a.date}"></div><div class="f"><label>เวลา</label><input type="time" name="time" value="${a.time || ""}"></div>
+    <div class="f full" id="braceTip">${isBraces(a) ? braceBox(a.date) : ""}</div>
     <div class="f full"><label>สถานที่</label><input type="text" name="place" maxlength="80" value="${esc(a.place || "")}"></div>
     <div class="f"><label>ประเภท</label><select name="type">${opt({ "นัดหมาย": "นัดหมาย", "วันเกิด": "วันเกิด", "วันสำคัญ": "วันสำคัญ", "ส่วนตัว": "กิจกรรมส่วนตัว", "งาน": "งาน" }, a.type)}</select></div>
     <div class="f"><label>ความสำคัญ</label><select name="priority">${opt({ 1: "สำคัญมาก", 2: "ปกติ", 3: "ไม่ด่วน" }, a.priority)}</select></div>

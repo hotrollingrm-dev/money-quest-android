@@ -124,7 +124,7 @@ let toastT; function toast(m) { const t = $("#toast"); t.textContent = m; t.clas
 let sheetSubmit = null;
 function openSheet(html, onSubmit) {
   $("#sheetBody").innerHTML = html; sheetSubmit = onSubmit || null;
-  $("#sheet").classList.add("show"); $("#scrim").classList.add("show");
+  $("#sheet").scrollTop = $("#sheetBody").scrollTop = 0;   $("#sheet").classList.add("show"); $("#scrim").classList.add("show");
   setTimeout(() => { const f = $("#sheetBody input:not([type=hidden]):not([readonly]),#sheetBody select"); if (f && window.innerWidth > 700) f.focus({ preventScroll: true }); }, 300);
 }
 function closeSheet() { $("#sheet").classList.remove("show"); $("#scrim").classList.remove("show"); sheetSubmit = null; }
@@ -268,12 +268,12 @@ function miloApptHTML() {
   if (!u) return "";
   const l = apptLeft(u), rest = list.length - 1, ring = apptRing(u);
   const when = `${DOWL[E.parse(u.d).getDay()]} ${dShort(u.d)}${u.a.time ? ` · ${u.a.time} น.` : " · ทั้งวัน"}${u.a.place ? ` · ${esc(u.a.place)}` : ""}`;
-  return `<div class="card mappt ${l.near ? "near" : ""} ${j ? "just" : ""}">
+  return swipeRow(u.a.id, `<div class="card mappt ${l.near ? "near" : ""} ${j ? "just" : ""}">
     <button class="ma-main" data-act="editAppt" data-id="${u.a.id}"><small class="ma-k">${j ? "MILO จดให้แล้ว" : "MILO เตือนนัด"}</small><b class="ma-t">${esc(u.a.title)}</b>
-      <span class="ma-c">${l.pre ? `<small>${l.pre}</small> ` : ""}<b>${l.big}</b></span><span class="ma-w">${when}</span>${ring ? `<span class="ma-r">${ring}</span>` : ""}</button>
-    ${rest > 0 ? `<button class="ma-more" data-act="goPlanner" data-sub="appts">มีอีก ${rest} นัด</button>` : ""}</div>`;
+      <span class="ma-c">${l.pre ? `<small>${l.pre}</small> ` : ""}<b>${l.big}</b></span><span class="ma-w">${when}</span>${isBraces(u.a) ? (b => `<span class="ma-b">${bracesSVG(b.main)}<span>เปลี่ยนยางสี<b>${b.main}</b> เสริม${b.topic}</span></span>`)(braceTip(u.d)) : ""}${ring ? `<span class="ma-r">${ring}</span>` : ""}</button>
+    ${rest > 0 ? `<button class="ma-more" data-act="goPlanner" data-sub="appts">มีอีก ${rest} นัด</button>` : ""}</div>`, "swm");
 }
-const tickAppt = () => { const el = document.getElementById("miloAppt"); if (!el || document.hidden) return; const h = miloApptHTML(); if (el.dataset.h !== h) { el.innerHTML = h; el.dataset.h = h; } };
+const tickAppt = () => { const el = document.getElementById("miloAppt"); if (!el || document.hidden || el.querySelector(".swipe.drag")) return; const h = miloApptHTML(); if (el.dataset.h !== h) { el.innerHTML = h; el.dataset.h = h; } };
 setInterval(tickAppt, 15000);
 function sceneHTML(d) {
   const td = today(), sh = shiftOf(d); let c = sh.c;

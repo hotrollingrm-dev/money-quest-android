@@ -836,3 +836,29 @@ form[data-form=slip][data-t=expense] [data-for=expense],form[data-form=slip][dat
 @media (min-width:600px){.mappt::before{left:42%}}
 @media (min-width:980px){.nav{grid-template-rows:none;grid-auto-rows:auto}.nav .scanfab .fab{margin:6px auto 0}}
 @media (prefers-reduced-motion:reduce){.mappt.just{animation:none}}
+/* braces colours + quick text */
+.brsvg{width:96px;height:auto;flex:none}
+.brdot{display:inline-block;width:14px;height:14px;border-radius:5px;border:1.5px solid #1D3B12;flex:none}
+.brbox{display:flex;align-items:center;gap:14px;padding:12px 14px;border-radius:16px;background:#F4F9E4;border:1.5px solid #D5E6A8}
+.brbox>div{display:grid;gap:3px;min-width:0;font-size:13.5px;line-height:1.45}.brbox b{font-size:15.5px;line-height:1.35}
+.brrow{display:flex;align-items:center;gap:5px;flex-wrap:wrap;color:var(--ink-2);font-size:13px}
+#braceTip:empty{display:none}
+.qmsg{display:grid;gap:6px;margin-top:12px}.qmsg>small{color:var(--ink-2);font-size:13px}
+.qmsg button{display:flex;align-items:center;gap:12px;min-height:60px;padding:8px 14px;border-radius:18px;background:linear-gradient(#FFF0B8,#FFE07A);box-shadow:inset 0 -3px 0 var(--sun-deep);text-align:left}
+.qmsg button:active{transform:translateY(2px);box-shadow:inset 0 -1px 0 var(--sun-deep)}
+.qmsg button .brsvg{width:62px}.qmsg button span{display:grid}.qmsg button b{font-size:15px}.qmsg button small{font-size:13px;color:#5A3D00}
+.ma-b{display:flex;align-items:center;gap:10px;margin-top:6px;font-size:14px}.ma-b .brsvg{width:74px}
+.bryear{margin-top:12px}.bryear>div{display:grid;grid-template-columns:58px 74px minmax(0,1fr);gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.bryear>.now{background:#FFF3C4;border-radius:14px;padding:10px;margin:0 -10px;border:0}
+.bryear .brsvg{width:74px}.brm{font-weight:700;font-size:14px}.brt b{display:block;font-size:15.5px}.brt b small{font-weight:500}.brt small{color:var(--ink-2);font-size:13px;line-height:1.4}.brt .brn{display:block;color:#8A5A00}
+/* swipe to delete */
+.swipe{position:relative;touch-action:pan-y;overflow:hidden;border-bottom:1px solid var(--line)}.swipe:last-child{border-bottom:0}
+.swipe .swc{position:relative;background:var(--card);transition:transform .22s var(--ease);user-select:none;-webkit-user-select:none}
+.swdel{position:absolute;right:0;top:0;bottom:0;width:86px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;background:#D93A34;color:#fff;font-weight:700;font-size:14px;visibility:hidden}
+.swipe.drag .swdel{visibility:visible}
+.swipe.swm{overflow:visible;border:0}.swipe.swm .swc{background:none}
+.swm .swdel{top:0;right:4px;border-radius:22px;border:3px solid #1D3B12;box-shadow:0 5px 0 #8E1F1B;z-index:2}
+#undo{position:fixed;left:50%;bottom:calc(104px + var(--safe-b));transform:translate(-50%,20px);opacity:0;pointer-events:none;display:flex;align-items:center;gap:8px;width:max-content;max-width:calc(100% - 32px);padding:6px 6px 6px 18px;border-radius:16px;background:#2C3820;color:#fff;font-size:14px;z-index:90;transition:.22s var(--ease)}
+#undo.show{opacity:1;transform:translate(-50%,0);pointer-events:auto}#undo span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#undo button{min-height:44px;padding:0 14px;color:#FFD84A;font-weight:700;white-space:nowrap}
+@media (min-width:980px){#undo{bottom:30px}}
