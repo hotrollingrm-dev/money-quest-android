@@ -239,6 +239,42 @@ function signHTML() {
     <div class="ms-main ${cls}">${main}</div>${pct != null ? `<div class="ms-bar"><i style="width:${(pct * 100).toFixed(1)}%"></i></div>` : ""}${sub ? `<div class="ms-sub">${sub}</div>` : ""}`;
 }
 setInterval(() => { const el = document.getElementById("miloSign"); if (el && !document.hidden) el.innerHTML = signHTML(); }, 30000);
+/* MILO's appointment alert on Home: what is coming and how long until it starts (live) */
+function upcomingAppts() {
+  const now = Date.now(), td = today(), out = [];
+  for (const a of S.planner.appts) for (const d of E.apptOccurrences(a, td, E.addDays(td, 400))) {
+    const at = +atTime(d, a.time || "00:00");
+    if (a.time && at < now - 30 * 6e4) continue; // timed: keep for 30 min after it starts
+    out.push({ a, d, at }); break;               // next occurrence only
+  }
+  return out.sort((x, y) => x.at - y.at || (x.a.priority || 2) - (y.a.priority || 2));
+}
+function apptLeft(u, now = Date.now()) {
+  const days = E.diffDays(today(), u.d);
+  if (!u.a.time) return { pre: "", big: days === 0 ? "วันนี้" : days === 1 ? "พรุ่งนี้" : `อีก ${days} วัน`, near: days <= 1 };
+  const m = Math.ceil((u.at - now) / 6e4); if (m <= 0) return { pre: "", big: "ถึงเวลานัดแล้ว!", near: true };
+  const D = Math.floor(m / 1440), h = Math.floor(m % 1440 / 60), r = m % 60;
+  return { pre: "จะถึงในอีก", big: D ? `${D} วัน${h ? ` ${h} ชม.` : ""}` : h ? `${h} ชม.${r ? ` ${r} นาที` : ""}` : `${r} นาที`, near: m <= 1440 };
+}
+/* next time the phone will actually ring; only the installed app can ring */
+function apptRing(u) {
+  if (typeof NATIVE === "undefined" || !NATIVE || nview.notifyOK !== true || !notifyCfg().appt) return "";
+  const base = +atTime(u.d, u.a.time || "09:00"), r = (u.a.remind && u.a.remind.length ? u.a.remind : [0]).map(m => base - m * 6e4).filter(t => t > Date.now()).sort((a, b) => a - b)[0];
+  if (!r) return ""; const x = new Date(r), k = E.ymd(x);
+  return `มือถือจะเด้ง ${k === today() ? "วันนี้" : k === E.addDays(today(), 1) ? "พรุ่งนี้" : dShort(k)} ${String(x.getHours()).padStart(2, "0")}:${String(x.getMinutes()).padStart(2, "0")}`;
+}
+function miloApptHTML() {
+  const list = upcomingAppts(), j = view.justAppt && Date.now() - view.justAppt.t < 15000 ? list.find(u => u.a.id === view.justAppt.id) : null, u = j || list[0];
+  if (!u) return "";
+  const l = apptLeft(u), rest = list.length - 1, ring = apptRing(u);
+  const when = `${DOWL[E.parse(u.d).getDay()]} ${dShort(u.d)}${u.a.time ? ` · ${u.a.time} น.` : " · ทั้งวัน"}${u.a.place ? ` · ${esc(u.a.place)}` : ""}`;
+  return `<div class="card mappt ${l.near ? "near" : ""} ${j ? "just" : ""}">
+    <button class="ma-main" data-act="editAppt" data-id="${u.a.id}"><small class="ma-k">${j ? "MILO จดให้แล้ว" : "MILO เตือนนัด"}</small><b class="ma-t">${esc(u.a.title)}</b>
+      <span class="ma-c">${l.pre ? `<small>${l.pre}</small> ` : ""}<b>${l.big}</b></span><span class="ma-w">${when}</span>${ring ? `<span class="ma-r">${ring}</span>` : ""}</button>
+    ${rest > 0 ? `<button class="ma-more" data-act="goPlanner" data-sub="appts">มีอีก ${rest} นัด</button>` : ""}</div>`;
+}
+const tickAppt = () => { const el = document.getElementById("miloAppt"); if (!el || document.hidden) return; const h = miloApptHTML(); if (el.dataset.h !== h) { el.innerHTML = h; el.dataset.h = h; } };
+setInterval(tickAppt, 15000);
 function sceneHTML(d) {
   const td = today(), sh = shiftOf(d); let c = sh.c;
   if (d === td) { const yc = shiftOf(E.addDays(td, -1)).c; if (isWork(yc) && crosses(yc) && new Date() < atTime(td, times(yc)[1])) c = yc; }
@@ -246,11 +282,11 @@ function sceneHTML(d) {
   if (d === td && !view.catTap) { // react to real data, today only
     const mk = E.monthKey(td), av = E.available(S, mk, td), ds = E.debtSchedule(S, mk, td);
     const over = ds.find(r => r.status === "overdue"), soon = ds.find(r => r.status === "planned" && E.diffDays(td, r.due) >= 0 && E.diffDays(td, r.due) <= 1);
-    const ap = S.planner.appts.find(a => E.apptOccurrences(a, td, td).length);
-    if (LITE) {}
-    else if (S.pay.salary && av.safe < 0) { pose = "surprised"; line = "ใช้เงินเกินงบแล้วนะ!"; }
-    else if (over) { pose = "think"; line = `${over.debt.name} เลยกำหนดจ่ายแล้ว`; }
-    else if (soon) { pose = "think"; line = `${soon.due === td ? "วันนี้" : "พรุ่งนี้"}ครบจ่าย ${soon.debt.name}`; }
+    const nx = upcomingAppts()[0], ap = nx && nx.d === td ? nx.a : null;
+    if (!LITE && S.pay.salary && av.safe < 0) { pose = "surprised"; line = "ใช้เงินเกินงบแล้วนะ!"; }
+    else if (!LITE && over) { pose = "think"; line = `${over.debt.name} เลยกำหนดจ่ายแล้ว`; }
+    else if (!LITE && soon) { pose = "think"; line = `${soon.due === td ? "วันนี้" : "พรุ่งนี้"}ครบจ่าย ${soon.debt.name}`; }
+    else if (view.justAppt && Date.now() - view.justAppt.t < 15000) { pose = "cheer"; line = "จดนัดให้แล้ว เดี๋ยวเตือนเอง!"; }
     else if (ap) { pose = "wave"; line = `วันนี้มีนัด: ${ap.title}`; }
     else if (coEv(td)) { pose = coEv(td).k === "party" ? "cheer" : "wave"; line = coEv(td).k === "party" ? "วันนี้งานปาร์ตี้ปีใหม่! สนุกนะ" : "วันนี้ทัวร์บริษัท เที่ยวให้สุด!"; }
   }
@@ -390,7 +426,7 @@ function pHome() {
   const name = S.profile.name || "เพื่อนนักเดินทาง";
   const otRec = S.ot[E.periodKeyFor(td)]; const otH = otRec ? E.otCalc(otRec.values, S.pay).otHours : 0;
   const dsel = view.homeDay || td;
-  const rem = remindersSoon(36);
+  const rem = remindersSoon(36).filter(r => !LITE || r.kind !== "appt"); // MILO's card already announces appointments
   // today's missions as the "progress" strip
   const ms = E.missionsFor(S, mk, td).filter(m => !m.na), done = ms.filter(m => m.met || m.claimed).length, pct = ms.length ? done / ms.length : 0;
   const safe = av.safe;
@@ -421,6 +457,7 @@ function pHome() {
     <div class="htop"><div class="who"><small>${greet}</small><b>${esc(name)}</b></div>
       <span class="row" style="gap:10px"><button class="b3 sq" data-act="goPlanner" data-sub="appts" aria-label="การเตือน">${art("bell", 30, "flat")}${rem.length ? `<i class="badge-n">${rem.length}</i>` : ""}</button>
       <button class="b3 sq" data-act="go" data-tab="profile" aria-label="โปรไฟล์">${art("user", 30, "flat")}</button></span></div></section>
+  <div id="miloAppt" aria-live="polite">${miloApptHTML()}</div>
   ${LITE ? "" : `<button class="card mstrip" data-act="go" data-tab="journey">${art("paw", 46)}<span style="flex:1"><small><b>${done} / ${ms.length || 0}</b> ภารกิจเดือนนี้ · Lv.${lv.lv}</small><span class="pbar"><i style="width:${pct * 100}%"></i></span></span><b class="pp">${Math.round(pct * 100)}%</b></button>`}
   ${typeof installCard === "function" ? installCard(true) : ""}
   <div class="between dayrow"><h2 id="dayHead">${dsel === td ? `วันนี้ · ${dShort(dsel)}` : dLong(dsel).replace(/ \d{4}$/, "")}</h2><span class="muted" style="font-size:12px;font-weight:700">ลากหมุน · แตะ 2 ครั้งดูทั้งเดือน</span></div>

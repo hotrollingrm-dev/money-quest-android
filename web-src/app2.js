@@ -478,7 +478,8 @@ function sheetAppt(id, date) {
       const v = formData(f); if (!v.title.trim()) return toast("ใส่ชื่อกิจกรรม");
       const remind = rem.filter(([m]) => v["r" + m]).map(([m]) => m); if (num(v.customRemind) > 0) remind.push(num(v.customRemind));
       const rec = Object.assign(S.planner.appts.find(x => x.id === id) || { id: E.uid() }, { title: v.title.trim(), date: v.date, time: v.time, place: v.place.trim(), type: v.type, priority: +v.priority, repeat: v.repeat, remind, note: v.note.trim() });
-      if (!id) S.planner.appts.push(rec); audit("appt", `${id ? "แก้" : "เพิ่ม"}นัด ${rec.title} ${dShort(rec.date)}`); closeSheet(); commit(); toast("บันทึกนัดหมายแล้ว");
+      if (!id) S.planner.appts.push(rec); audit("appt", `${id ? "แก้" : "เพิ่ม"}นัด ${rec.title} ${dShort(rec.date)}`); view.justAppt = { id: rec.id, t: Date.now() }; view.homeDay = null; view.homeMonth = false; view.catTap = 0; dial.pos = null;
+      closeSheet(); commit(); go("home"); toast("บันทึกนัดหมายแล้ว"); setTimeout(() => { if (view.tab === "home" && !document.querySelector(".sheet.on,.sheet.open,.sheet.show")) render(); }, 15200);
     });
 }
 function sheetTodo(id) {

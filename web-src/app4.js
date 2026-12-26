@@ -75,7 +75,7 @@ async function doSchedule() {
       const d = E.addDays(td, i), c = shiftOf(d).c;
       if (cfg.shift && isWork(c) && !S.leaves?.[d]) { const t = new Date(atTime(d, times(c)[0]).getTime() - cfg.shiftBefore * 6e4); if (t > now) out.push({ id: id++, title: `${SHN[c]} ${times(c)[0]}`, body: `อีก ${cfg.shiftBefore} นาทีเข้างาน · Team ${S.profile.team}`, schedule: { at: t, allowWhileIdle: true }, channelId: "mq" }); }
     }
-    if (cfg.appt) for (const a of S.planner.appts) for (const d of E.apptOccurrences(a, td, E.addDays(td, 30))) { const base = a.time ? atTime(d, a.time) : at9(d);
+    if (cfg.appt) for (const a of S.planner.appts) for (const d of E.apptOccurrences(a, td, E.addDays(td, 120))) { const base = a.time ? atTime(d, a.time) : at9(d);
       for (const m of (a.remind && a.remind.length ? a.remind : [0])) { const t = new Date(base.getTime() - m * 6e4); if (t > now) out.push({ id: id++, title: a.title, body: `${dShort(d)}${a.time ? " " + a.time : ""}${a.place ? " · " + a.place : ""}`, schedule: { at: t, allowWhileIdle: true }, channelId: "mq" }); } }
     const mk = E.monthKey(td);
     for (const m of [mk, E.addMonths(mk, 1)]) {
@@ -83,7 +83,7 @@ async function doSchedule() {
       if (cfg.bill && !LITE) for (const f of E.expenseMonth(S, m).fixed) if (f.status !== "paid") { const t = at9(f.due); if (t > now) out.push({ id: id++, title: `จ่าย${f.item.name}`, body: `${baht(f.planned - f.paid)} วันนี้`, schedule: { at: t, allowWhileIdle: true }, channelId: "mq" }); }
     }
     out.sort((a, b) => a.schedule.at - b.schedule.at);
-    const list = out.slice(0, 60); if (list.length) await LN.schedule({ notifications: list });
+    out.sort((x, y) => x.schedule.at - y.schedule.at); const list = out.slice(0, 60); if (list.length) await LN.schedule({ notifications: list });
     nview.notifN = list.length; nview.notifNext = list.filter(n => !/^กะ/.test(n.title)).slice(0, 3).map(n => ({ t: n.title, at: +n.schedule.at }));
     S.notifyCheckedAt = Date.now(); render();
   } catch (e) { nview.notifErr = String(e && e.message || e); render(); }

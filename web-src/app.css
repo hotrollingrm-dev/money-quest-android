@@ -820,3 +820,19 @@ form[data-form=slip][data-t=expense] [data-for=expense],form[data-form=slip][dat
 .nwarn{display:flex;align-items:center;gap:12px;padding:14px 16px;margin-bottom:12px;background:#fff4d6;border:2px solid #f0c94a}
 .nwarn small{display:block;color:var(--ink-3,#777);font-size:12px;margin-top:2px}
 .nstat{margin-top:8px}.nstat .li small{line-height:1.5}
+/* MILO's appointment alert (speech card hanging from the scene) */
+.mappt{position:relative;z-index:3;margin:-30px 4px 14px;padding:14px 16px;border:3px solid #1D3B12;box-shadow:0 5px 0 #A9CF63,0 12px 22px rgba(60,90,20,.18)}
+.mappt::before{content:"";position:absolute;left:32%;top:-12px;width:18px;height:18px;margin-left:-9px;background:inherit;border:3px solid #1D3B12;border-right:0;border-bottom:0;transform:rotate(45deg)}
+.mappt.near{background:#FFF3C4;box-shadow:0 5px 0 #E9B21C,0 12px 22px rgba(140,100,10,.2)}
+.mappt.just{animation:mapptIn .5s var(--spring) both}
+@keyframes mapptIn{from{opacity:0;transform:translateY(-14px) scale(.96)}}
+.ma-main{display:grid;gap:2px;width:100%;text-align:left}
+.ma-k{font-size:12px;font-weight:700;color:var(--ink-2)}
+.ma-t{font-size:18px;line-height:1.35;overflow-wrap:anywhere}
+.ma-c{font-size:15px;line-height:1.25}.ma-c small{font-size:14px;color:var(--ink-2)}.ma-c b{font-size:27px;font-variant-numeric:tabular-nums}
+.ma-w,.ma-r{font-size:13px;color:var(--ink-2)}
+.ma-more{position:absolute;right:10px;top:6px;min-height:36px;padding:0 8px;font-size:13px;font-weight:700;color:var(--ink-2);text-decoration:underline;text-underline-offset:3px}
+@media (max-width:979px){.nav{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:1fr}}
+@media (min-width:600px){.mappt::before{left:42%}}
+@media (min-width:980px){.nav{grid-template-rows:none;grid-auto-rows:auto}.nav .scanfab .fab{margin:6px auto 0}}
+@media (prefers-reduced-motion:reduce){.mappt.just{animation:none}}
