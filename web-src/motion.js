@@ -1,7 +1,7 @@
 /* MONEY QUEST — motion layer. Pure presentation: never touches data, only what's already rendered.
    Respects prefers-reduced-motion and pauses when the app is in the background. */
 const RM = () => window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
-const TAB_ORDER = ["home", "money", "journey", "planner", "profile"];
+const TAB_ORDER = ["home", "money", "ot", "journey", "planner", "profile"];
 const motion = { lastTab: null, nums: new Map() };
 document.addEventListener("visibilitychange", () => document.documentElement.classList.toggle("paused", document.hidden));
 
@@ -19,7 +19,7 @@ function countUp(el, key) {
 }
 function afterRender() {
   const main = $("#main"); if (!main) return;
-  const tab = view.tab + ":" + (view.tab === "money" ? view.money + (view.debt || "") : view.tab === "planner" ? view.planner : "");
+  const tab = view.tab + ":" + (view.tab === "money" ? view.money + (view.debt || "") : view.tab === "planner" ? view.planner : view.tab === "ot" ? ov.tab : "");
   const changed = motion.lastTab !== tab;
   if (changed && !RM()) {
     const a = TAB_ORDER.indexOf((motion.lastTab || "").split(":")[0]), b = TAB_ORDER.indexOf(view.tab);

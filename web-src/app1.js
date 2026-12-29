@@ -462,7 +462,7 @@ function pHome() {
   ${typeof installCard === "function" ? installCard(true) : ""}
   <div class="between dayrow"><h2 id="dayHead">${dsel === td ? `วันนี้ · ${dShort(dsel)}` : dLong(dsel).replace(/ \d{4}$/, "")}</h2><span class="muted" style="font-size:12px;font-weight:700">ลากหมุน · แตะ 2 ครั้งดูทั้งเดือน</span></div>
   <div id="dialWrap">${view.homeMonth ? monthHTML() : dialHTML()}</div>
-  <div class="home-grid"><div class="stack"><div id="heroBox">${heroHTML(dsel)}</div>${LITE ? "" : quick + cash}</div>
+  <div class="home-grid"><div class="stack"><div id="heroBox">${heroHTML(dsel)}</div>${LITE ? otMini() : quick + cash}</div>
   <div class="stack">
     ${rem.length ? `<div class="card"><div class="between" style="margin-bottom:6px"><b class="row" style="gap:8px">${art("bell", 30)} เตือนเร็ว ๆ นี้</b><span class="tag y">${rem.length}</span></div>${rem.slice(0, 4).map(r => `<div class="li"><span class="dot" style="background:${r.overdue ? "var(--bad)" : r.kind === "appt" ? "var(--lav-ink)" : "var(--sun-deep)"}"></span><div class="t"><b>${esc(r.title)}</b><small>${esc(r.sub)}</small></div></div>`).join("")}</div>` : ""}
     <div class="sec-h" style="margin-top:4px"><h2>กำลังจะถึง</h2><button data-act="goPlanner" data-sub="calendar">ดูทั้งหมด</button></div>

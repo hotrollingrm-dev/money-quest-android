@@ -55,7 +55,7 @@ document.addEventListener("click", e => {
 
 /* ───────── swipe left on an appointment → delete ───────── */
 const SWW = 92;
-const swipeRow = (id, inner, cls = "") => `<div class="swipe ${cls}"><button class="swdel" data-swdel="${id}" tabindex="-1" aria-label="ลบนัดหมาย"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13M10.5 11v5.5M13.5 11v5.5"/></svg>ลบ</button><div class="swc">${inner}</div></div>`;
+const swipeRow = (id, inner, cls = "") => `<div class="swipe ${cls}"><button class="swdel" data-swdel="${id}" tabindex="-1" aria-label="ลบ"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13M10.5 11v5.5M13.5 11v5.5"/></svg>ลบ</button><div class="swc">${inner}</div></div>`;
 const sw = { el: null, x: 0, y: 0, base: 0, dx: 0, on: false, moved: 0 };
 const swSet = (el, x, anim) => { const c = el.querySelector(".swc"); c.style.transition = anim ? "" : "none"; c.style.transform = x ? `translateX(${x}px)` : ""; el.classList.toggle("open", x <= -SWW); el.classList.toggle("drag", x < 0); };
 const swClose = except => document.querySelectorAll(".swipe.drag").forEach(el => { if (el !== except) swSet(el, 0, true); });
@@ -80,11 +80,14 @@ document.addEventListener("click", e => { // runs before the app's own handlers
   else if (el.classList.contains("open")) { e.preventDefault(); e.stopPropagation(); swSet(el, 0, true); }
 }, true);
 let undoT;
-function delAppt(id) {
-  const i = S.planner.appts.findIndex(x => x.id === id); if (i < 0) return; const [a] = S.planner.appts.splice(i, 1);
-  audit("appt", `ลบนัด ${a.title}`); commit(); render();
+function undoBar(msg, back) {
   let u = $("#undo"); if (!u) { u = document.createElement("div"); u.id = "undo"; u.setAttribute("role", "status"); document.body.appendChild(u); }
-  u.innerHTML = `<span>ลบ "${esc(a.title)}"${a.repeat && a.repeat !== "none" ? " ทุกครั้งที่ซ้ำ" : ""}แล้ว</span><button>เลิกทำ</button>`; u.classList.add("show");
+  u.innerHTML = `<span>${esc(msg)}</span><button>เลิกทำ</button>`; u.classList.add("show");
   clearTimeout(undoT); undoT = setTimeout(() => u.classList.remove("show"), 6000);
-  u.querySelector("button").onclick = () => { S.planner.appts.splice(i, 0, a); u.classList.remove("show"); commit(); render(); };
+  u.querySelector("button").onclick = () => { u.classList.remove("show"); back(); };
+}
+function delAppt(id) {
+  const ot = id.startsWith("ot:"), arr = ot ? S.otLog : S.planner.appts, i = arr.findIndex(x => x.id === (ot ? id.slice(3) : id)); if (i < 0) return; const [a] = arr.splice(i, 1);
+  audit(ot ? "ot" : "appt", ot ? `ลบ OT ${dShort(a.date)}` : `ลบนัด ${a.title}`); commit();
+  undoBar(ot ? `ลบ OT ${dShort(a.date)} แล้ว` : `ลบ "${a.title}"${a.repeat && a.repeat !== "none" ? " ทุกครั้งที่ซ้ำ" : ""}แล้ว`, () => { (ot ? S.otLog : S.planner.appts).splice(i, 0, a); commit(); });
 }

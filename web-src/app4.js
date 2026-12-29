@@ -77,6 +77,7 @@ async function doSchedule() {
     }
     if (cfg.appt) for (const a of S.planner.appts) for (const d of E.apptOccurrences(a, td, E.addDays(td, 120))) { const base = a.time ? atTime(d, a.time) : at9(d);
       for (const m of (a.remind && a.remind.length ? a.remind : [0])) { const t = new Date(base.getTime() - m * 6e4); if (t > now) out.push({ id: id++, title: a.title, body: `${dShort(d)}${a.time ? " " + a.time : ""}${a.place ? " · " + a.place : ""}${isBraces(a) ? ` · ยางสี${braceTip(d).main} เสริม${braceTip(d).topic}` : ""}`, schedule: { at: t, allowWhileIdle: true }, channelId: "mq" }); } }
+    if (S.otCfg && S.otCfg.remind) for (let i = 0; i < 14; i++) { const d = E.addDays(td, i), t = atTime(d, S.otCfg.remind); if (t > now && isWork(shiftOf(d).c) && !(S.otLog || []).some(x => x.date === d)) out.push({ id: id++, title: "วันนี้ทำ OT ไหม", body: "จดชั่วโมงไว้ จะได้ไม่ลืม", schedule: { at: t, allowWhileIdle: true }, channelId: "mq" }); }
     const mk = E.monthKey(td);
     for (const m of [mk, E.addMonths(mk, 1)]) {
       if (cfg.debt && !LITE) for (const r of E.debtSchedule(S, m, td)) if (r.status === "planned") { const t = at9(E.addDays(r.due, -1)); if (t > now) out.push({ id: id++, title: `พรุ่งนี้ครบกำหนด ${r.debt.name}`, body: `${baht(r.planned)} · ${dShort(r.due)}`, schedule: { at: t, allowWhileIdle: true }, channelId: "mq" }); }

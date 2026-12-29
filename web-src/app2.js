@@ -539,7 +539,8 @@ function buildSample() {
 /* ───────── export ───────── */
 async function saveFile(name, data) {
   const dl = window.claude?.use ? await claude.use("downloads") : null;
-  if (!dl) return toast("ดาวน์โหลดได้เมื่อเปิดแอปจากลิงก์ claude.ai");
+  if (!dl) { // plain website: ordinary browser download
+    const a = document.createElement("a"), u = URL.createObjectURL(data instanceof Blob ? data : new Blob([data])); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 5000); return toast("ดาวน์โหลดแล้ว"); }
   try { await dl.save({ filename: name, data }); toast("ส่งไฟล์แล้ว"); } catch (e) { if (e?.code !== "declined") toast("ส่งออกไม่สำเร็จ"); }
 }
 async function doExport(k) {
@@ -594,12 +595,13 @@ async function importFile(file) {
 }
 
 /* ───────── render & events ───────── */
-const TABS = LITE ? [["home", "หน้าหลัก", "house"], ["scan", "เพิ่มนัด", "cal"], ["planner", "ตารางกะ & นัด", "cal"]] : [["home", "หน้าหลัก", "house"], ["money", "เงิน", "wallet"], ["scan", "สแกน OT", "scan"], ["journey", "ผจญภัย", "peak"], ["planner", "แผน", "cal"]];
+const TABS = LITE ? [["home", "หน้าหลัก", "house"], ["ot", "คิด OT", "timer"], ["scan", "เพิ่มนัด", "bell"], ["planner", "กะ & นัด", "cal"], ["profile", "โปรไฟล์", "user"]] : [["home", "หน้าหลัก", "house"], ["money", "เงิน", "wallet"], ["scan", "สแกน OT", "scan"], ["journey", "ผจญภัย", "peak"], ["planner", "แผน", "cal"]];
 function render() {
   $("#nav").innerHTML = TABS.map(([k, l, ic]) => k === "scan" ? `<button class="scanfab" data-act="${LITE ? "editAppt" : "quickScan"}" data-id="" aria-label="${LITE ? "เพิ่มนัดหมาย" : "สแกนใบ OT ด่วน"}"><span class="fab">${art(ic, 64, "flat")}</span><span>${l}</span></button>` : `<button data-act="go" data-tab="${k}" ${view.tab === k ? 'aria-current="page"' : ""}><span class="nic">${art(ic, 34, "flat")}</span><span>${l}</span></button>`).join("");
   if (LITE && (view.tab === "money" || view.tab === "journey")) view.tab = "home";
-  $("#main").innerHTML = ({ home: pHome, money: pMoney, journey: pJourney, planner: pPlanner, profile: pProfile }[view.tab] || pHome)();
+  $("#main").innerHTML = ({ home: pHome, money: pMoney, journey: pJourney, planner: pPlanner, profile: pProfile, ot: pOT }[view.tab] || pHome)();
   if (view.tab === "home") initDial();
+  if (view.tab === "ot") omLive();
 }
 function setPath(path, val) {
   const ks = path.split("."); let o = S;
