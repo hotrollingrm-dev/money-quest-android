@@ -914,3 +914,16 @@ form[data-form=otset] .f input,form[data-form=otset] .f select{width:100%}form[d
 @media (min-width:980px){.nav{height:auto}}
 .ocalc{overflow-x:clip;margin:0 -6px;padding:0 6px}
 @media (max-height:740px) and (max-width:979px){.ot-top .sub{display:none}.ot-top{margin-bottom:6px}.oseg{margin-bottom:8px}.ohero{padding:9px 18px 10px;margin-bottom:10px}.ohero>b{font-size:36px}.oquick{margin:8px 0}.osave{margin-top:9px}}
+/* tick off an appointment */
+.tk{width:32px;height:32px;fill:none;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;flex:none}.tk circle{fill:#fff;stroke:#4C8A1E;transition:fill .18s}.tk path{stroke:#fff;stroke-width:3.4;stroke-dasharray:21;stroke-dashoffset:21}
+.dtick{width:48px;min-height:48px;display:grid;place-items:center;flex:none}.dtick:active .tk,.ma-done:active .tk{transform:scale(.88)}
+.duecard{background:#FFF6D6;margin-bottom:14px}.duecard .swc{background:#FFF6D6!important}
+.duerow{display:flex;align-items:center;gap:6px}.duerow .li,.duerow .it{flex:1;min-width:0}.duerow .li{border:0}
+.ma-done{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:52px;margin-top:10px;border-radius:16px;background:#fff;box-shadow:inset 0 0 0 2px #4C8A1E;font-size:16px;font-weight:700;color:#2F6412}
+.strike{background:linear-gradient(currentColor,currentColor) no-repeat 0 56%/0 2.5px;-webkit-box-decoration-break:slice;box-decoration-break:slice}
+.doing{pointer-events:none}.doing .tk circle{fill:#4C8A1E}.doing .tk{animation:tkPop .38s var(--spring)}.doing .tk path{stroke-dashoffset:0;transition:stroke-dashoffset .26s .08s ease-out}
+.doing .strike{background-size:100% 2.5px;transition:background-size .42s .3s cubic-bezier(.6,0,.2,1)}.doing .t,.doing .ma-main,.doing .it>span{opacity:.55;transition:opacity .3s .55s}
+.doing .ma-done{background:#E4F5CF}
+.swipe.gone{overflow:hidden!important;opacity:0;transform:translateX(24px);transition:height .32s var(--ease),opacity .22s,transform .3s var(--ease);border-color:transparent}
+@keyframes tkPop{50%{transform:scale(1.22)}}
+@media (prefers-reduced-motion:reduce){.doing .tk{animation:none}.doing .strike,.doing .tk path,.swipe.gone{transition:none}}

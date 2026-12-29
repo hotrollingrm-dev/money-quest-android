@@ -121,6 +121,7 @@ eq("XP total", M.xpTotal(S), 120 + M.sum(Object.values(S.journey.badges).map(b =
 
 /* 7. Reminders */
 ok("monthly repeat clamps to month end", M.apptOccurrences({ date: "2026-01-31", repeat: "monthly" }, "2026-02-01", "2026-03-31").join() === "2026-02-28,2026-03-31");
+ok("ticked rounds of a repeating appointment disappear, later ones stay", M.apptOccurrences({ date: "2026-11-02", repeat: "weekly", doneTo: "2026-11-09" }, "2026-11-01", "2026-11-30").join() === "2026-11-16,2026-11-23,2026-11-30");
 ok("weekly repeat", M.apptOccurrences({ date: "2026-11-02", repeat: "weekly" }, "2026-11-01", "2026-11-30").length === 5);
 
 ok("missions before first use are not claimable", (() => { const Z = M.defaultState(); Z.meta.createdAt = new Date(2026, 10, 10).getTime(); return !M.missionsFor(Z, "2026-10", "2026-11-17").some(m => m.claimable); })());

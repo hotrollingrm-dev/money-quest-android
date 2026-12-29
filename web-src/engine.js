@@ -524,6 +524,7 @@ function level(xp) { let lv = 1, need = 300, acc = 0; while (xp >= acc + need) {
 /* ───────── reminders (in-app) ───────── */
 function apptOccurrences(appt, from, to) {
   const out = []; if (!appt.date) return out;
+  if (appt.doneTo && from <= appt.doneTo) from = addDays(appt.doneTo, 1);   // repeating: rounds already ticked off are gone
   const step = { daily: 1, weekly: 7 }[appt.repeat];
   if (!appt.repeat || appt.repeat === "none") { if (appt.date >= from && appt.date <= to) out.push(appt.date); return out; }
   let d = appt.date, guard = 0;

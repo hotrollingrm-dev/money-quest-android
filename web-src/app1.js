@@ -240,17 +240,25 @@ function signHTML() {
 }
 setInterval(() => { const el = document.getElementById("miloSign"); if (el && !document.hidden) el.innerHTML = signHTML(); }, 30000);
 /* MILO's appointment alert on Home: what is coming and how long until it starts (live) */
+/* the round of an appointment that has arrived and is not ticked yet; birthdays and special days are not tasks */
+function apptDue(a) {
+  if (a.type === "วันเกิด" || a.type === "วันสำคัญ") return null;
+  const td = today(), d = E.apptOccurrences(a, a.repeat && a.repeat !== "none" ? E.addDays(td, -60) : "2000-01-01", td).filter(x => !a.time || +atTime(x, a.time) <= Date.now()).pop();
+  return d ? { a, d, at: +atTime(d, a.time || "00:00"), due: true } : null;
+}
 function upcomingAppts() {
-  const now = Date.now(), td = today(), out = [];
-  for (const a of S.planner.appts) for (const d of E.apptOccurrences(a, td, E.addDays(td, 400))) {
+  const now = Date.now(), td = today(), out = S.planner.appts.map(apptDue).filter(Boolean), isDue = new Set(out.map(u => u.a.id));
+  for (const a of S.planner.appts) if (!isDue.has(a.id)) for (const d of E.apptOccurrences(a, td, E.addDays(td, 400))) {
     const at = +atTime(d, a.time || "00:00");
     if (a.time && at < now - 30 * 6e4) continue; // timed: keep for 30 min after it starts
     out.push({ a, d, at }); break;               // next occurrence only
   }
-  return out.sort((x, y) => x.at - y.at || (x.a.priority || 2) - (y.a.priority || 2));
+  const rank = u => u.due ? (u.d === td ? 0 : 2) : u.at - now < 864e5 ? 1 : 3;   // an old unticked one never hides something coming within a day
+  return out.sort((x, y) => rank(x) - rank(y) || (x.due ? y.at - x.at : x.at - y.at) || (x.a.priority || 2) - (y.a.priority || 2));
 }
 function apptLeft(u, now = Date.now()) {
   const days = E.diffDays(today(), u.d);
+  if (u.due) return { pre: "", big: "ทำไปหรือยัง?", near: true };
   if (!u.a.time) return { pre: "", big: days === 0 ? "วันนี้" : days === 1 ? "พรุ่งนี้" : `อีก ${days} วัน`, near: days <= 1 };
   const m = Math.ceil((u.at - now) / 6e4); if (m <= 0) return { pre: "", big: "ถึงเวลานัดแล้ว!", near: true };
   const D = Math.floor(m / 1440), h = Math.floor(m % 1440 / 60), r = m % 60;
@@ -269,11 +277,12 @@ function miloApptHTML() {
   const l = apptLeft(u), rest = list.length - 1, ring = apptRing(u);
   const when = `${DOWL[E.parse(u.d).getDay()]} ${dShort(u.d)}${u.a.time ? ` · ${u.a.time} น.` : " · ทั้งวัน"}${u.a.place ? ` · ${esc(u.a.place)}` : ""}`;
   return swipeRow(u.a.id, `<div class="card mappt ${l.near ? "near" : ""} ${j ? "just" : ""}">
-    <button class="ma-main" data-act="editAppt" data-id="${u.a.id}"><small class="ma-k">${j ? "MILO จดให้แล้ว" : "MILO เตือนนัด"}</small><b class="ma-t">${esc(u.a.title)}</b>
+    <button class="ma-main" data-act="editAppt" data-id="${u.a.id}"><small class="ma-k">${j ? "MILO จดให้แล้ว" : u.due ? (u.d === today() ? "ถึงกำหนดแล้ว" : `เลยกำหนดมา ${E.diffDays(u.d, today())} วัน`) : "MILO เตือนนัด"}</small><b class="ma-t"><span class="strike">${esc(u.a.title)}</span></b>
       <span class="ma-c">${l.pre ? `<small>${l.pre}</small> ` : ""}<b>${l.big}</b></span><span class="ma-w">${when}</span>${isBraces(u.a) ? (b => `<span class="ma-b">${bracesSVG(b.main)}<span>เปลี่ยนยางสี<b>${b.main}</b> เสริม${b.topic}</span></span>`)(braceTip(u.d)) : ""}${ring ? `<span class="ma-r">${ring}</span>` : ""}</button>
+    ${u.due ? `<button class="ma-done" data-done="${u.a.id}" data-d="${u.d}">${TICK}ทำแล้ว</button>` : ""}
     ${rest > 0 ? `<button class="ma-more" data-act="goPlanner" data-sub="appts">มีอีก ${rest} นัด</button>` : ""}</div>`, "swm");
 }
-const tickAppt = () => { const el = document.getElementById("miloAppt"); if (!el || document.hidden || el.querySelector(".swipe.drag")) return; const h = miloApptHTML(); if (el.dataset.h !== h) { el.innerHTML = h; el.dataset.h = h; } };
+const tickAppt = () => { const el = document.getElementById("miloAppt"); if (!el || document.hidden || el.querySelector(".swipe.drag,.swipe.doing")) return; const h = miloApptHTML(); if (el.dataset.h !== h) { el.innerHTML = h; el.dataset.h = h; } };
 setInterval(tickAppt, 15000);
 function sceneHTML(d) {
   const td = today(), sh = shiftOf(d); let c = sh.c;
@@ -287,6 +296,7 @@ function sceneHTML(d) {
     else if (!LITE && over) { pose = "think"; line = `${over.debt.name} เลยกำหนดจ่ายแล้ว`; }
     else if (!LITE && soon) { pose = "think"; line = `${soon.due === td ? "วันนี้" : "พรุ่งนี้"}ครบจ่าย ${soon.debt.name}`; }
     else if (view.justAppt && Date.now() - view.justAppt.t < 15000) { pose = "cheer"; line = "จดนัดให้แล้ว เดี๋ยวเตือนเอง!"; }
+    else if (view.justDone && Date.now() - view.justDone < 6000) { pose = "cheer"; line = "เก่งมาก เสร็จไปอีกหนึ่ง!"; }
     else if (ap) { pose = "wave"; line = `วันนี้มีนัด: ${ap.title}`; }
     else if (coEv(td)) { pose = coEv(td).k === "party" ? "cheer" : "wave"; line = coEv(td).k === "party" ? "วันนี้งานปาร์ตี้ปีใหม่! สนุกนะ" : "วันนี้ทัวร์บริษัท เที่ยวให้สุด!"; }
   }

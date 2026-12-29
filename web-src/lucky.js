@@ -91,3 +91,17 @@ function delAppt(id) {
   audit(ot ? "ot" : "appt", ot ? `ลบ OT ${dShort(a.date)}` : `ลบนัด ${a.title}`); commit();
   undoBar(ot ? `ลบ OT ${dShort(a.date)} แล้ว` : `ลบ "${a.title}"${a.repeat && a.repeat !== "none" ? " ทุกครั้งที่ซ้ำ" : ""}แล้ว`, () => { (ot ? S.otLog : S.planner.appts).splice(i, 0, a); commit(); });
 }
+/* ───────── tick an appointment that has arrived: tick → strike through → gone (undo for 6 s) ───────── */
+const TICK = `<svg class="tk" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="13.5"/><path d="M9.5 16.8 14.2 21.4 22.8 11.6"/></svg>`;
+document.addEventListener("click", e => { const b = e.target.closest("[data-done]"); if (b) doneAppt(b, b.dataset.done, b.dataset.d); });
+function doneAppt(btn, id, d) {
+  const row = btn.closest(".swipe"), i = S.planner.appts.findIndex(x => x.id === id), a = S.planner.appts[i]; if (!a || !row || row.classList.contains("doing")) return;
+  const rep = a.repeat && a.repeat !== "none", was = a.doneTo;
+  if (rep) a.doneTo = d; else S.planner.appts.splice(i, 1);
+  audit("appt", `ทำแล้ว: ${a.title} ${dShort(d)}`); view.justDone = Date.now(); view.catTap = 0; commit({ render: false });   // saved first; the animation only follows
+  try { navigator.vibrate && navigator.vibrate([10, 40, 14]); } catch (x) {}
+  row.classList.add("doing"); const h = row.offsetHeight, rm = RM();
+  setTimeout(() => { row.style.height = h + "px"; void row.offsetHeight; row.classList.add("gone"); row.style.height = "0px"; }, rm ? 350 : 1000);
+  setTimeout(() => { if (!document.querySelector(".sheet.show")) render(); setTimeout(() => { if (view.tab === "home" && !document.querySelector(".sheet.show,.swipe.drag,.swipe.doing")) render(); }, 6100); }, rm ? 400 : 1360);
+  undoBar(rep ? `ทำ "${a.title}" รอบนี้แล้ว` : `ทำ "${a.title}" แล้ว ลบออกให้`, () => { if (rep) { if (was) a.doneTo = was; else delete a.doneTo; } else if (!S.planner.appts.includes(a)) S.planner.appts.splice(i, 0, a); view.justDone = 0; commit(); });
+}
